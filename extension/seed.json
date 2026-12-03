@@ -1,0 +1,20 @@
+[
+  {
+    "name": "Chrome 開發者文件",
+    "url": "https://developer.chrome.com/",
+    "category": "範例書籤",
+    "sub": "開發資源"
+  },
+  {
+    "name": "MDN Web Docs",
+    "url": "https://developer.mozilla.org/",
+    "category": "範例書籤",
+    "sub": "開發資源"
+  },
+  {
+    "name": "Wikipedia",
+    "url": "https://www.wikipedia.org/",
+    "category": "範例書籤",
+    "sub": "參考資料"
+  }
+]

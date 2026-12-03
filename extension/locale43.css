@@ -1,0 +1,16 @@
+/* V2.2.8.43: keep 1s long-press detection, remove all visual hold counters */
+.card.press-holding::before,.card.press-holding::after,.shortcut.press-holding::before,.shortcut.press-holding::after{content:none!important;display:none!important;animation:none!important}
+.localeHeader{position:relative;display:inline-flex;align-items:center}
+#localeButton{height:40px;min-width:64px;display:flex;align-items:center;justify-content:center;gap:5px;border-radius:22px;padding:0 11px;font-size:13px}
+.localeHeaderPanel{position:absolute;right:0;top:calc(100% + 9px);min-width:193px;max-height:min(360px,70vh);overflow:auto;background:var(--card,#fff);border:1px solid var(--line,#dce6ea);box-shadow:0 12px 35px #152e3c25;padding:7px;border-radius:16px;z-index:2000}
+.localeHeaderPanel[hidden]{display:none!important}
+.localeHeaderPanel button{display:block;width:100%;text-align:left;border:0;background:transparent;padding:9px 12px;border-radius:10px;font-size:13px;color:var(--ink,#203f50)}
+.localeHeaderPanel button:hover,.localeHeaderPanel button:focus-visible{background:var(--soft,#e5f0f2);outline:2px solid transparent}
+.localeHeaderPanel button[aria-current=true]{font-weight:700;background:var(--soft,#e5f0f2)}
+.localeSettings{padding:15px;border:1px solid var(--line,#dce6ea);border-radius:14px;margin-bottom:18px}
+.localeSettings label{display:block;margin:10px 0}
+.localeSettings select{max-width:100%;margin-top:5px}
+[hidden].localeSettings,[hidden]#manualLocaleRow{display:none!important}
+.settingsTabs button,.guideControls button{white-space:normal}
+@media(max-width:700px){.localeHeaderPanel{right:-55px}#localeShort{display:none}#localeButton{min-width:40px;padding:0 8px}.localeSettings{padding:10px}}
+@media(prefers-reduced-motion:reduce){.guideShade,.guideBubble,.localeHeaderPanel{transition:none!important;animation:none!important}}
