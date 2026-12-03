@@ -1,0 +1,32 @@
+Chrome 書籤工作台 V2.2.8.57｜更新與驗收
+
+一、Google Lens 直接圖片提交（優先功能）
+- 在首頁搜尋框或 Lens 視窗拖入圖片，預覽確認後按「搜尋圖片」。
+- 透過原生 HTML multipart 表單，將已選的圖片直接提交至 lens.google.com/v3/upload 的圖片欄位 encoded_image，開啟新分頁，不需重新選取圖片。
+- 圖片網址可直接開啟 Lens uploadbyurl 查詢。
+- 來源參考 Chromium 官方新分頁 Lens 表單實作：
+  https://chromium.googlesource.com/chromium/src/+/HEAD/chrome/browser/resources/new_tab_page/lens_form.ts
+- 注意：上述 Google 網站端接收路徑不是穩定公開 API；不同 Chrome 或 Google 帳戶環境可能限制表單提交。
+- 實機需驗證 Google 實際收到圖片並顯示查詢結果，不能將「已開分頁」視為上傳成功。
+
+二、工作空間匯入
+- 原輸入 1/2 的 prompt 改為確認/取消。
+- 依工作空間名稱合併；同名覆蓋其內容，保留本機工作空間 ID；其他工作空間保留。
+- 自動保留匯入前安全備份 workspaceV2BeforeImport242，匯入失敗回復原設定。
+
+三、導覽
+- 首頁導覽新增「跳過全部導覽」。會結束首頁導覽、設定分頁導覽與首次情境提示自動彈出。
+- 已跳過狀態寫入 chrome.storage.local；功能導覽仍能手動重開。
+
+四、卡片跨分組拖曳
+- 空白分組區域也能判定所屬資料夾；跨分組時透過 Chrome bookmarks.move 更新 parentId，非純視覺排序。
+- 同一資料夾內依原有排序拖曳；放開後應核對 Chrome 書籤管理員。
+
+五、建議驗收
+1. 備份工作台設定與 Chrome 書籤。
+2. 用非敏感測試圖片拖入搜尋框，確認無第二次選取即可取得 Google Lens 結果。
+3. 跨兩個子資料夾拖曳書籤，重新開啟及 Chrome 書籤管理員核對。
+4. 匯入同名工作空間備份，確認覆蓋／保留；按取消時無變更。
+5. 跳過全部導覽後重新啟動 Chrome，確認不再自動彈出；手動導覽仍可開啟。
+
+備註：已進行靜態語法、檔案與關鍵功能檢查。Chrome 實機及 Google 服務端上傳成功尚未驗證。

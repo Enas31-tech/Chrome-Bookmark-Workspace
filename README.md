@@ -1,0 +1,48 @@
+<div align="center">
+
+<img src="assets/banner.svg" alt="Bookmark Workspace" width="900">
+
+# 我的書籤工作台
+
+**把每天的網路工作，整理成自己的空間。**
+
+`Manifest V3` · `v2.2.8.62` · `繁體中文` · `Chrome`
+
+[下載候選版](https://github.com/Enas31-tech/Chrome-Bookmark-Workspace/releases/download/v2.2.8.62/Chrome-Bookmark-Workspace-v2.2.8.62.zip) · [安裝指南](INSTALL.md) · [操作手冊](USER-GUIDE.md) · [版本紀錄](CHANGELOG.md)
+
+</div>
+
+> [!IMPORTANT]
+> 此為首次 GitHub 發布候選包，尚未公開發布或上架 Chrome 線上應用程式商店。下載連結待建立指定 Repository 與 Release 後生效。原始授權與第三方圖標權利仍需確認。
+
+## 功能特色
+
+| 功能 | 說明 |
+| --- | --- |
+| 書籤工作台 | 以自訂新分頁整理 Chrome 原生書籤 |
+| 工作空間 | 分類管理與個人化配置 |
+| 側邊欄拖曳 | 同層排序、跨層移動、停留展開、Esc 取消 |
+| 搜尋 | 搜尋建議、Google Lens 圖片查詢入口 |
+| 個人化 | 配色、字體、卡片、圖標與語言設定 |
+| 備份與還原 | JSON 匯入、匯入前備份、診斷與復原機制 |
+| Google 九宮格 | 常用 Google 服務捷徑 |
+
+## 快速安裝
+
+1. 先備份 Chrome 原生書籤及工作台 JSON。
+2. 下載 Release ZIP 並完整解壓縮至固定資料夾。
+3. 在 Chrome 網址列輸入 `chrome://extensions`，開啟開發人員模式。
+4. 點選「載入未封裝項目」，選擇含 `manifest.json` 的資料夾（原始碼版為 `extension/`）。
+5. 開新分頁，確認工作台正常顯示。
+
+**注意：** 擴充功能會取代新分頁並實際修改 Chrome 原生書籤。工作台 JSON 不一定含原生書籤，請另外匯出 HTML。更新既有安裝前勿先解除安裝；詳見 [安裝指南](INSTALL.md)。
+
+## 文件與維護
+
+[操作手冊](USER-GUIDE.md) · [隱私政策](PRIVACY.md) · [安全說明](SECURITY.md) · [授權待確認](LICENSE-STATUS.md) · [後續規劃](ROADMAP.md) · [發布檢查](PUBLISHING.md)
+
+## 請我喝咖啡
+
+支持入口預留，尚未設定本專案收款連結。不影響使用。
+
+非 Google 或 Chrome 官方產品。
