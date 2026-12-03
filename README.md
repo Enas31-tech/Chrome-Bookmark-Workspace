@@ -13,7 +13,7 @@
 </div>
 
 > [!IMPORTANT]
-> 此為首次 GitHub 發布候選包，尚未公開發布或上架 Chrome 線上應用程式商店。下載連結待建立指定 Repository 與 Release 後生效。原始授權與第三方圖標權利仍需確認。
+> 此為首次 GitHub 發布候選包，GitHub Release 為候選版本，尚未上架 Chrome 線上應用程式商店。原始授權與第三方圖標權利仍需確認。
 
 ## 功能特色
 
@@ -43,6 +43,10 @@
 
 ## 請我喝咖啡
 
-支持入口預留，尚未設定本專案收款連結。不影響使用。
+如果書籤工作台讓你的日常更方便，歡迎自由支持開發與維護。
+
+[請我喝咖啡（PayPal 與台灣銀行轉帳）](https://enas31-tech.github.io/Chrome-Bookmark-Workspace/support/) · [PayPal 付款頁面](https://www.paypal.com/ncp/payment/TGQYT6FMRA7J4)
+
+支持不影響現有功能使用。
 
 非 Google 或 Chrome 官方產品。
