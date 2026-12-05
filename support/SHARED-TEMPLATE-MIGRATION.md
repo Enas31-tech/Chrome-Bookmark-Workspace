@@ -1,35 +1,47 @@
 # Shared Support Page Template Integration
 
-Status: preparation only. This document does not change the live support page or enable/disable any payment method.
+Status: integrated on `feat/support-template-integration`; this PR remains a draft.
 
-## Target architecture
+## Architecture
 
-- The canonical HTML, CSS, JavaScript, configuration schema, and validation scripts will live in the separate `Enas31-tech/Support-Page-Template` repository.
-- This repository will retain a self-contained, version-pinned copy under `support/` so its GitHub Pages deployment does not depend on runtime requests to another repository.
-- Project-specific text, return URL, payment methods, recipient labels, and QR asset paths remain local configuration.
-- Template updates are reviewed and copied from a tagged template release; no unpinned remote CSS/JS imports.
+- This project keeps a complete, self-contained copy of Support Page Template **1.0.9** under `support/`.
+- No runtime CSS or JavaScript is loaded from the template repository.
+- Project-specific copy and the return link live in `support/config.js`.
+- The four shared payment methods live in `support/payments.js`.
+- All four original QR images already in this repository were compared with the canonical template assets by GitHub blob SHA; all four are byte-identical. Existing filenames are retained and referenced by the local payment configuration.
+- The owner has completed the template page acceptance and QR scan verification.
 
-## Existing payment methods to preserve for owner verification
+## Local configuration contract
 
-- PayPal support page and existing PayPal QR image.
-- CTBC (822) transfer QR image.
-- Bank of Taiwan (004) transfer QR image.
-- Chunghwa Post (700) transfer QR image.
+`config.js` contains project-specific fields:
+- `projectName`
+- `homeUrl`
+- `intro`
+- `footerText`
 
-Existing assets are not proof that the QR payload, recipient, or account details are still correct. Keep the current payment presentation unchanged until the owner verifies each recipient and scans each QR with the relevant official app.
+`payments.js` contains the four shared payment methods:
+- PayPal
+- 中國信託商業銀行
+- 臺灣銀行
+- 中華郵政
 
-## Required configuration contract
-
-Each method must have a stable `id`, display name, optional detail, local image path, `enabled` boolean, and verified public recipient label. A method is renderable only when it is explicitly enabled, its recipient label is non-empty, and its local image successfully loads. Never synthesize or replace a QR image.
+Each payment entry uses `enabled`, `type`, `name`, and a local `image` path. PayPal also retains the fixed, confirmed HTTPS payment URL. The existing QR files are not rewritten, recompressed, or replaced.
 
 ## Security and privacy
 
-- Static-only; no backend, payment API, analytics, trackers, external fonts, or third-party runtime assets.
-- Do not publish private account credentials, transaction history, or unnecessary personal data.
-- Payment remains voluntary and does not gate existing free functionality.
-- Use safe external-link attributes and meaningful QR alt text.
-- Test mobile layout, keyboard focus, image loading, relative asset paths, and the deployed Pages URL.
+- Static-only; no backend, database, payment API, analytics, trackers, external fonts, or third-party runtime assets.
+- Payment is voluntary and does not gate existing free functionality.
+- Do not add recipient names, account numbers, credentials, or transaction data to page text.
+- Keep safe external-link attributes and meaningful QR alt text.
+- Do not change payment destinations or QR files without owner approval.
 
-## Scope boundary
+## Validation
 
-This preparation PR does not replace the existing `support/index.html`, alter payment destinations, activate payment methods, or touch application functionality. Actual template adoption will be a separate reviewed change after the canonical template repository exists.
+- Canonical template version: `1.0.9`.
+- The four local QR asset blob SHAs match the four canonical template QR assets.
+- Owner-side visual acceptance and QR scan verification are complete for the canonical assets.
+- After this PR is deployed, verify the project-specific GitHub Pages URL, relative navigation, responsive layout, and payment switching.
+
+## Scope
+
+This integration changes only the support-page files, this migration note, and the README support description on the feature branch. It does not modify application functionality, release packages, installer files, or `main`.
