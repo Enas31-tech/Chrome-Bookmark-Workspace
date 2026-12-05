@@ -17,7 +17,7 @@
   }
 
   function safeHomeUrl(value) {
-    const url = text(value, "../");
+    const url = text(config.homeUrl, "../");
     if (!url || url.startsWith("//") || /[\u0000-\u001f\u007f]/.test(url)) return "../";
     if (/^https?:\/\//i.test(url) || /^(?:\.{1,2}\/|\/|#)/.test(url)) return url;
     return "../";
@@ -35,7 +35,6 @@
     const name = text(method.name);
     const imagePath = safeLocalImagePath(method.image);
     if (!name || !imagePath) return null;
-
     const button = document.createElement("button");
     button.type = "button";
     button.className = "method-option";
@@ -46,7 +45,6 @@
     button.tabIndex = -1;
     addText(button, "strong", "method-name", name);
     addText(button, "span", "method-kind", method.type === "online" ? "線上付款" : "銀行／郵局轉帳");
-
     button.addEventListener("click", () => selectPayment(index));
     optionsRoot.appendChild(button);
     return { method, name, imagePath, button };
@@ -55,7 +53,6 @@
   function renderPanel(item) {
     panel.replaceChildren();
     panel.setAttribute("aria-labelledby", item.button.id);
-
     const content = document.createElement("div");
     content.className = "payment-content";
     const copy = document.createElement("div");
@@ -66,7 +63,6 @@
       item.method.type === "online"
         ? "使用 PayPal 安全付款，也可以掃描右側 QR Code。"
         : "可使用任一支援掃碼付款的銀行或支付 App 掃描 QR Code；切換上方選項即可查看其他付款方式。");
-
     if (item.method.type === "online" && item.method.paymentUrl === PAYPAL_PAYMENT_URL) {
       const action = document.createElement("a");
       action.className = "payment-action";
@@ -79,7 +75,6 @@
     } else {
       addText(copy, "p", "payment-footnote", "付款前請於 App 確認交易資訊及付款對象。");
     }
-
     const stage = document.createElement("div");
     stage.className = "qr-stage";
     const link = document.createElement("a");
@@ -88,7 +83,6 @@
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     link.setAttribute("aria-label", "開啟 " + item.name + " 的 QR 圖片原檔");
-
     const image = document.createElement("img");
     image.className = "qr-image";
     image.src = item.imagePath;
@@ -99,19 +93,17 @@
     }, { once: true });
     link.appendChild(image);
     stage.appendChild(link);
-
     content.append(copy, stage);
     panel.appendChild(content);
     panel.setAttribute("aria-busy", "false");
   }
 
-  document.title = "請我喝咖啡";
-  document.getElementById("page-title").textContent = "請我喝咖啡";
+  document.title = "請作者喝杯咖啡 ☕";
+  document.getElementById("page-title").textContent = "請作者喝杯咖啡 ☕";
   document.getElementById("intro").textContent =
-    text(config.intro, "如果這個專案對你有幫助，歡迎自由支持後續開發與維護。");
+    "如果這個專案幫上了你的忙，你的鼓勵就是持續開發與更新的最大動力♡";
   document.getElementById("footer-project").textContent =
-    text(config.footerText, "感謝你的支持。");
-
+    "謝謝你的支持！每一份心意，都是讓專案繼續前進的小小動力 ♡";
   const homeUrl = safeHomeUrl(config.homeUrl);
   document.getElementById("project-home").href = homeUrl;
   document.getElementById("footer-home").href = homeUrl;
