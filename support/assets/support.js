@@ -44,7 +44,7 @@
     button.setAttribute("aria-selected", "false");
     button.tabIndex = -1;
     addText(button, "strong", "method-name", name);
-    addText(button, "span", "method-kind", method.type === "online" ? "線上付款" : "銀行／郵局轉帳");
+    addText(button, "span", "method-kind", method.type === "online" ? "線上付款" : "銀行／掃碼轉帳");
     button.addEventListener("click", () => selectPayment(index));
     optionsRoot.appendChild(button);
     return { method, name, imagePath, button };
