@@ -45,8 +45,8 @@
 
 如果書籤工作台讓你的日常更方便，歡迎自由支持開發與維護。
 
-[請我喝咖啡（PayPal 與台灣銀行轉帳）](https://enas31-tech.github.io/Chrome-Bookmark-Workspace/support/) · [PayPal 付款頁面](https://www.paypal.com/ncp/payment/TGQYT6FMRA7J4)
+[請我喝咖啡（PayPal、中國信託、臺灣銀行、中華郵政）](https://enas31-tech.github.io/Chrome-Bookmark-Workspace/support/) · [PayPal 付款頁面](https://www.paypal.com/ncp/payment/TGQYT6FMRA7J4)
 
-支持不影響現有功能使用。
+支持完全自願，不影響現有功能使用。
 
 非 Google 或 Chrome 官方產品。

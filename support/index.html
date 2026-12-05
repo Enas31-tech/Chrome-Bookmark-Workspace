@@ -1,1 +1,57 @@
-<!doctype html><html lang="zh-Hant-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>請我喝咖啡｜我的書籤工作台</title><link rel="stylesheet" href="../assets/mist/theme.css"></head><body><main><nav><a class="brand" href="../"><svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="13" fill="#DCEAF3"/><path d="M15 12h18v25l-9-6-9 6z" fill="#496474"/><path d="M19 18h10" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg><div>我的書籤工作台<span>BOOKMARK WORKSPACE</span></div></a><div class="links"><a href="https://github.com/Enas31-tech/Chrome-Bookmark-Workspace/blob/main/USER-GUIDE.md">操作手冊</a><a href="https://github.com/Enas31-tech/Chrome-Bookmark-Workspace">GitHub</a><a href="../support/">請我喝咖啡</a></div></nav><header class="hero"><div class="eyebrow">SUPPORT THE PROJECT</div><h1>請我喝咖啡</h1><p>如果書籤工作台讓你的日常更方便，歡迎用一杯咖啡支持持續開發與維護。</p><p class="muted">自由支持，無須付費即可使用現有功能。</p></header><section class="panel paypal"><div><div class="eyebrow">INTERNATIONAL SUPPORT</div><h2>PayPal 支持</h2><p>海外或習慣使用 PayPal 的朋友，可透過原有收款頁面自由支持。</p><a class="button" href="https://www.paypal.com/ncp/payment/TGQYT6FMRA7J4" target="_blank" rel="noopener noreferrer">前往 PayPal 收款頁面 ↗</a><p class="muted">付款金額、幣別及收款人以 PayPal 頁面為準。</p></div><img class="qr" src="assets/paypal.png" alt="PayPal 收款 QR Code"></section><section class="panel"><div class="eyebrow">TAIWAN BANK TRANSFER</div><h2>台灣銀行轉帳支持</h2><p>使用支援對應 QR 格式的銀行 App 掃描下方原始收款碼；如不支援，請依圖卡上的銀行代碼與帳號自行轉帳。</p><div class="grid"><article class="bank"><p>822</p><h3>中國信託商業銀行</h3><a href="assets/ctbc.png"><img class="qr" src="assets/ctbc.png" alt="中國信託商業銀行原始收款 QR 圖卡"></a></article><article class="bank"><p>004</p><h3>臺灣銀行</h3><a href="assets/bot.png"><img class="qr" src="assets/bot.png" alt="臺灣銀行原始收款 QR 圖卡"></a></article><article class="bank"><p>700</p><h3>中華郵政</h3><a href="assets/post.png"><img class="qr" src="assets/post.png" alt="中華郵政原始收款 QR 圖卡"></a></article></div></section><aside class="note"><strong>轉帳提醒</strong><p>請在付款前核對銀行、帳號、收款人及金額。本站不接收銀行登入資料，也不處理交易；付款由各銀行或 PayPal 完成。</p></aside><footer><a href="../">返回專案首頁</a> · 感謝每一份支持。</footer></main></body></html>
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="請我喝咖啡，支持專案持續開發與維護。">
+  <title>請我喝咖啡</title>
+  <link rel="stylesheet" href="assets/support.css">
+  <script src="config.js" defer></script>
+  <script src="payments.js" defer></script>
+  <script src="assets/support.js" defer></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" id="project-home" href="../">← 返回專案</a>
+      <span class="topbar-note">VOLUNTARY SUPPORT</span>
+    </header>
+
+    <section class="hero" aria-labelledby="page-title">
+      <p class="eyebrow">THANK YOU FOR YOUR SUPPORT</p>
+      <h1 id="page-title">請我喝咖啡</h1>
+      <p class="hero-copy" id="intro">如果這個專案對你有幫助，歡迎自由支持後續開發與維護。</p>
+    </section>
+
+    <section class="support-section" aria-labelledby="methods-title">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">PAYMENT METHODS</p>
+          <h2 id="methods-title">選擇付款方式</h2>
+        </div>
+        <p class="section-hint">點選下方選項，查看付款資訊</p>
+      </div>
+
+      <div class="payment-console">
+        <div class="method-options" id="payment-options" role="tablist" aria-label="付款方式"></div>
+        <section class="payment-panel" id="payment-panel" role="tabpanel" tabindex="0" aria-live="polite" aria-busy="true"></section>
+      </div>
+    </section>
+
+    <aside class="notice" aria-labelledby="notice-title">
+      <span class="notice-mark" aria-hidden="true">i</span>
+      <div>
+        <h2 id="notice-title">付款提醒</h2>
+        <p>付款前，請在銀行或支付 App 內確認實際付款對象及交易內容。如有疑問，請先不要付款。</p>
+      </div>
+    </aside>
+
+    <footer class="footer">
+      <span id="footer-project">感謝你的支持。</span>
+      <a id="footer-home" href="../">返回專案首頁</a>
+    </footer>
+  </main>
+</body>
+</html>
