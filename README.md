@@ -39,6 +39,6 @@
 
 ## 文件與維護
 
-[操作手冊](USER-GUIDE.md) · [隱私政策](PRIVACY.md) · [安全說明](SECURITY.md) · [授權待確認](LICENSE-STATUS.md) · [後續規劃](ROADMAP.md) · [發布檢查](PUBLISHING.md)
+[操作手冊](USER-GUIDE.md) · [隱私政策](PRIVACY.md) · [安全說明](SECURITY.md) · [授權待確認](LICENSE-STATUS.md) · [後續規劃](ROADMAP.md) · [發布檢查](PUBLISHING.md) · [支持作者](https://enas31-tech.github.io/Chrome-Bookmark-Workspace/support/)
 
 非 Google 或 Chrome 官方產品。
