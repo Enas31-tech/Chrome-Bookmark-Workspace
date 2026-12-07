@@ -10,6 +10,8 @@
 
 [下載候選版](https://github.com/Enas31-tech/Chrome-Bookmark-Workspace/releases/download/v2.2.8.62/Chrome-Bookmark-Workspace-v2.2.8.62.zip) · [安裝指南](INSTALL.md) · [操作手冊](USER-GUIDE.md) · [版本紀錄](CHANGELOG.md)
 
+<a href="https://enas31-tech.github.io/Chrome-Bookmark-Workspace/support/"><img src="https://img.shields.io/badge/%E6%94%AF%E6%8C%81%E4%BD%9C%E8%80%85-%E6%89%93%E8%B3%9E%E6%94%AF%E6%8C%81-f59e0b?style=for-the-badge" alt="支持作者／打賞支持"></a>
+
 </div>
 
 > [!IMPORTANT]
@@ -39,6 +41,6 @@
 
 ## 文件與維護
 
-[操作手冊](USER-GUIDE.md) · [隱私政策](PRIVACY.md) · [安全說明](SECURITY.md) · [授權待確認](LICENSE-STATUS.md) · [後續規劃](ROADMAP.md) · [發布檢查](PUBLISHING.md) · [支持作者](https://enas31-tech.github.io/Chrome-Bookmark-Workspace/support/)
+[操作手冊](USER-GUIDE.md) · [隱私政策](PRIVACY.md) · [安全說明](SECURITY.md) · [授權待確認](LICENSE-STATUS.md) · [後續規劃](ROADMAP.md) · [發布檢查](PUBLISHING.md)
 
 非 Google 或 Chrome 官方產品。
