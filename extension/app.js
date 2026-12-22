@@ -34,7 +34,7 @@ async function verifySavedPalette(slot,candidate){
 async function loadState(){const r=await chrome.storage.local.get(['workspaceV2','favorites','workspaceV2Backup224']);if(r.workspaceV2){if(!r.workspaceV2Backup224){try{await chrome.storage.local.set({workspaceV2Backup224:clone(r.workspaceV2)})}catch(err){console.warn('歷史設定備份失敗，仍繼續載入書籤',err)}}state={...clone(defaults),...r.workspaceV2}}else if(r.favorites)state.favorites=r.favorites;normalize();if(!r.workspaceV2){const latest=(await chrome.storage.local.get('workspaceV2')).workspaceV2;if(!latest)await save();else {state={...clone(defaults),...latest};normalize();}}locks={...(state.colorLocks||{})};paletteMainColor=state.paletteBase;paletteVariant=state.paletteVariant||0;paletteModeSelected=Math.max(0,PaletteEngine.MODES.findIndex(x=>x.id===state.paletteMode));applySettings();applyIconPrefs();}
 function parseTree(tree){nodes=tree;items=[];folders=[];parents=new Map();function rec(ns,path=[],level=0){for(const n of ns){if(n.parentId)parents.set(n.id,n.parentId);if(n.url){if(safeUrl(n.url))items.push({...n,path:path.join(' / '),folderId:n.parentId})}else{if(!['0','1','2'].includes(n.id))folders.push({id:n.id,title:n.title,depth:level,path:[...path,n.title].join(' / '),parentId:n.parentId});rec(n.children||[],n.title?[...path,n.title]:path,level+1)}}}rec(tree)}
 // V2.2.8.54: distinguish empty bookmarks, Chrome API failures and render failures.
-let bookmarkLoadBusy=false;
+let bookmarkLoadBusy=false,bookmarkRefreshPending=false;
 function bookmarkLoadNotice(message,showRetry=true){
  const summary=$('#summary');if(summary)summary.textContent=message;
  let box=document.getElementById('bookmarkLoadNotice54');
@@ -43,17 +43,22 @@ function bookmarkLoadNotice(message,showRetry=true){
  if(showRetry){const retry=document.createElement('button');retry.type='button';retry.textContent='重新讀取書籤';retry.addEventListener('click',()=>void refresh());box.append(retry)}
 }
 async function refresh(){
- if(bookmarkLoadBusy)return;
+ if(bookmarkLoadBusy){bookmarkRefreshPending=true;return}
  bookmarkLoadBusy=true;
  try{
   if(!chrome?.bookmarks?.getTree)throw Error('Chrome 書籤 API 無法使用，請確認擴充功能已啟用並具有書籤權限');
   const tree=await Promise.race([chrome.bookmarks.getTree(),new Promise((_,reject)=>setTimeout(()=>reject(Error('讀取書籤逾時，請重試')),12000))]);
   if(!Array.isArray(tree))throw Error('Chrome 回傳了無效的書籤資料');
   parseTree(tree);
+  // Do not persist stale cached URLs after a Chrome bookmark was removed.
+  if(reconcileBookmarkShortcuts())await save();
   render();
   document.getElementById('bookmarkLoadNotice54')?.remove();
  }catch(e){console.error('書籤載入失敗',e);bookmarkLoadNotice('無法載入 Chrome 書籤：'+(e?.message||String(e)));toast('書籤讀取失敗，請按重新讀取')}
- finally{bookmarkLoadBusy=false}
+ finally{
+  bookmarkLoadBusy=false;
+  if(bookmarkRefreshPending){bookmarkRefreshPending=false;queueMicrotask(()=>void refresh())}
+ }
 }
 function folderDesc(id){const all=new Set([id]);let changed=true;while(changed){changed=false;for(const f of folders)if(all.has(f.parentId)&&!all.has(f.id)){all.add(f.id);changed=true}}return all}
 function makeButton(label,fn,cls=''){const b=document.createElement('button');b.textContent=label;b.className=cls;b.addEventListener('click',fn);return b}
@@ -172,7 +177,33 @@ b.addEventListener('pointermove',e=>{if(wsPressOrigin&&Math.hypot(e.clientX-wsPr
 b.addEventListener('click',e=>{if(wsLongPressed){e.stopImmediatePropagation();e.preventDefault();wsLongPressed=false}},true);
 b.addEventListener('dragstart',e=>{stopWsPress();e.dataTransfer.setData('text/workspace',w.id)});b.addEventListener('dragover',e=>e.preventDefault());b.addEventListener('drop',async e=>{e.preventDefault();const id=e.dataTransfer.getData('text/workspace');const a=state.spaces.findIndex(x=>x.id===id),z=state.spaces.findIndex(x=>x.id===w.id);if(a<0||z<0||a===z)return;state.spaces.splice(z,0,state.spaces.splice(a,1)[0]);await save();renderSwitch();renderWSPreview()});const ic=iconElement(w);const name=document.createElement('span');name.className='wsText';name.textContent=w.name;b.append(ic,name);el.append(b)}}
 async function changeWS(id){if(id!==state.active)wsInlineResetFields();state.active=id;state.group='all';state.sub='all';await save();render();if($('#settings').open)renderWSPreview();window.dispatchEvent(new CustomEvent('workspace-guide:action',{detail:{type:'workspace'}}))}
-function quickItem(ref){return items.find(x=>x.id===ref.bookmarkId)||items.find(x=>x.url===ref.url)||(safeUrl(ref.url)?{id:"local-entry-"+ref.id,title:ref.title||ref.alias||ref.url,url:ref.url,folderId:""}:null)}
+function quickItem(ref){
+ // A bookmark-backed shortcut is bound to its Chrome bookmark ID, NOT a cached URL.
+ // Never resurrect a removed bookmark as a local URL shortcut.
+ if(ref.bookmarkId!==undefined&&ref.bookmarkId!==null&&String(ref.bookmarkId)!=='')
+  return items.find(x=>x.id===String(ref.bookmarkId))||null;
+ return (safeUrl(ref.url)?{id:'local-entry-'+ref.id,title:ref.title||ref.alias||ref.url,url:ref.url,folderId:''}:null);
+}
+// Reconcile shortcuts against the authoritative Chrome bookmark tree after startup,
+// external bookmark deletions and recursive folder removals. Independent URL entries
+// (no bookmarkId) are intentionally preserved.
+function reconcileBookmarkShortcuts(){
+ const live=new Map(items.map(site=>[String(site.id),site]));
+ let changed=false;
+ for(const space of state.spaces){
+  const prior=space.quick.length;
+  space.quick=space.quick.filter(ref=>!ref.bookmarkId||live.has(String(ref.bookmarkId)));
+  if(space.quick.length!==prior)changed=true;
+  for(const ref of space.quick){
+   if(!ref.bookmarkId)continue;
+   const site=live.get(String(ref.bookmarkId));
+   if(site&&ref.url!==site.url){ref.url=site.url;changed=true}
+  }
+ }
+ for(const id of Object.keys(state.favorites))if(!live.has(String(id))){delete state.favorites[id];changed=true}
+ return changed;
+}
+
 function renderQuick(){const ws=current(),tabs=$('#groupTabs'),sub=$('#subTabs');tabs.replaceChildren();sub.replaceChildren();tabs.append(makeButton('全部',()=>{state.group='all';state.sub='all';save();renderQuick()},state.group==='all'?'active':''));for(const g of ws.groups){const b=makeButton(g.name,()=>{state.group=g.id;state.sub='all';save();renderQuick()},state.group===g.id?'active':'');b.title='右鍵編輯分類';b.addEventListener('contextmenu',e=>{e.preventDefault();groupContext(g)});tabs.append(b)}tabs.append(makeButton('＋',()=>simple('createGroup')));
 const gr=ws.groups.find(g=>g.id===state.group);if(gr){sub.append(makeButton('全部',()=>{state.sub='all';save();renderQuick()},state.sub==='all'?'active':''));for(const s of gr.subs||[]){const b=makeButton(s.name,()=>{state.sub=s.id;save();renderQuick()},state.sub===s.id?'active':'');b.addEventListener('contextmenu',e=>{e.preventDefault();subContext(gr,s)});sub.append(b)}sub.append(makeButton('＋ 子分類',()=>simple('createSub',gr)))}
 let result=ws.quick.map(q=>({ref:q,site:quickItem(q)})).filter(x=>x.site);const wrap=$('#quickCards');wrap.replaceChildren();for(const {site,ref} of result){const c=makeQuickShortcut(site,ref);c.dataset.quickId=ref.id;wireReorder(c,ref.id,'quick');wrap.append(c)}const addTile=document.createElement('button');addTile.type='button';addTile.className='shortcut shortcutAdd';addTile.setAttribute('aria-label','新增捷徑');addTile.title='新增常用網站捷徑';const orb=document.createElement('span');orb.className='shortcutOrb';orb.textContent='＋';const label=document.createElement('span');label.className='shortcutLabel';label.textContent='新增捷徑';addTile.append(orb,label);addTile.onclick=openShortcutDialog;wrap.append(addTile);if(state.cardEditing)setCardEdit(true)}
@@ -184,7 +215,53 @@ function openQuickContextMenu(event,ref,site){const menu=document.querySelector(
  add('－ 從此空間移除',async()=>{if(!confirm('僅移除此空間的捷徑，Chrome 書籤會保留。確定？'))return;const removed=clone(ref),spaceId=state.active;current().quick=current().quick.filter(x=>x.id!==ref.id);await save();renderQuick();movementNotice('已移除常用網站',async()=>{const w=state.spaces.find(x=>x.id===spaceId);if(w){w.quick.push(removed);await save();renderQuick()}});renderAll()});
  menu.hidden=false;menu.style.left=Math.max(8,Math.min(event.clientX,innerWidth-230))+'px';menu.style.top=Math.max(8,Math.min(event.clientY,innerHeight-240))+'px';}
 window.addEventListener('pointerdown',e=>{const m=document.querySelector('#quickContextMenu');if(m&&!e.target.closest('#quickContextMenu'))m.hidden=true},true);
-function openWorkspaceLink(url){const safe=safeUrl(url);if(!safe)return;const mode=state.linkOpenMode||'current';if(mode==='current')location.assign(safe);else if(mode==='background'){if(chrome.tabs?.create)chrome.tabs.create({url:safe,active:false});else window.open(safe,'_blank','noopener')}else window.open(safe,'_blank','noopener')}
+// V2.2.8.64 BUG-01: capture combined keyboard modifiers at pointer-down.
+// Some Chrome click paths lose Shift even though Ctrl is retained.
+let linkPointerModifiers=null;
+document.addEventListener('pointerdown',e=>{
+ const target=e.target.closest?.('.shortcut,.card');
+ linkPointerModifiers=target?{target,at:Date.now(),ctrl:!!(e.ctrlKey||e.metaKey),shift:!!e.shiftKey}:null;
+},true);
+function resolvedLinkModifiers(event){
+ const recent=event&&linkPointerModifiers&&Date.now()-linkPointerModifiers.at<1200&&
+  (linkPointerModifiers.target===event.target||linkPointerModifiers.target.contains(event.target));
+ return {middle:event?.button===1,
+  ctrl:!!(event?.ctrlKey||event?.metaKey||(recent&&linkPointerModifiers.ctrl)),
+  shift:!!(event?.shiftKey||(event?.getModifierState?.('Shift'))||(recent&&linkPointerModifiers.shift))};
+}
+function openWorkspaceLink(url,event=null){
+ const safe=safeUrl(url);if(!safe)return;
+ const {middle,ctrl,shift}=resolvedLinkModifiers(event);
+ // Ctrl+Shift is an explicit foreground tab, not a normal left click.
+ if(ctrl&&shift){
+  if(chrome.tabs?.create)void chrome.tabs.create({url:safe,active:true});
+  else window.open(safe,'_blank','noopener');
+  return;
+ }
+ if(shift&&!ctrl&&!middle){
+  if(chrome.windows?.create)void chrome.windows.create({url:safe,focused:true});
+  else window.open(safe,'_blank','noopener');
+  return;
+ }
+ if(middle||ctrl){
+  if(chrome.tabs?.create)void chrome.tabs.create({url:safe,active:false});
+  else window.open(safe,'_blank','noopener');
+  return;
+ }
+ const mode=state.linkOpenMode||'current';
+ if(mode==='current')location.assign(safe);
+ else if(mode==='background'){
+  if(chrome.tabs?.create)void chrome.tabs.create({url:safe,active:false});
+  else window.open(safe,'_blank','noopener');
+ }else if(chrome.tabs?.create)void chrome.tabs.create({url:safe,active:true});
+ else window.open(safe,'_blank','noopener');
+}
+function openByLinkEvent(e,url){
+ if(e.defaultPrevented||Date.now()<ignoreClickUntil||state.cardEditing){e.preventDefault();return}
+ e.preventDefault();
+ openWorkspaceLink(url,e);
+}
+
 const iconTextFor=(url)=>{try{return new URL(url).hostname.replace(/^www\./,'').charAt(0).toUpperCase()||'↗'}catch{return '↗'}};
 function setupFavicon(img,url,custom=false){if(custom)return;img.addEventListener('error',()=>{if(!img.isConnected)return;const span=document.createElement('span');span.className='faviconFallback';span.textContent=iconTextFor(url);span.title='網站圖標無法載入';img.replaceWith(span)},{once:true});img.addEventListener('load',()=>{if(img.naturalWidth===0)img.dispatchEvent(new Event('error'))},{once:true})}
 function makeQuickShortcut(site,ref){
@@ -198,9 +275,11 @@ function makeQuickShortcut(site,ref){
  // Retain the native link's keyboard semantics and the edit-mode safeguards.
  tile.addEventListener('click',e=>{
   if(state.cardEditing||Date.now()<ignoreClickUntil||e.target.closest('a,button'))return;
-  openWorkspaceLink(site.url);
+  openWorkspaceLink(site.url,e);
  });
- a.addEventListener('click',e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.button===1)return;e.preventDefault();if(state.cardEditing||Date.now()<ignoreClickUntil)return;openWorkspaceLink(site.url)});
+ a.addEventListener('click',e=>openByLinkEvent(e,site.url));
+ a.addEventListener('auxclick',e=>{if(e.button===1)openByLinkEvent(e,site.url)});
+ tile.addEventListener('auxclick',e=>{if(e.button===1&&!e.target.closest('a,button')&&!state.cardEditing){e.preventDefault();openWorkspaceLink(site.url,e)}});
  a.addEventListener('keydown',e=>{
   if(e.key===' '){e.preventDefault();if(e.repeat||state.cardEditing||Date.now()<ignoreClickUntil)return;openWorkspaceLink(site.url);}
  });
@@ -220,12 +299,13 @@ if(quick){foot.append(makeButton('移除常用',async()=>{current().quick=curren
 // The group itself is a keyboard-accessible open target while child controls stay independent.
 c.setAttribute('role','group');
 c.setAttribute('aria-label','書籤：'+(state.aliases[site.id]||site.title)+'。按 Enter 或空白鍵開啟');
-const openCard=()=>openWorkspaceLink(site.url);a.addEventListener('click',e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.button===1)return;e.preventDefault();if(!state.cardEditing&&Date.now()>=ignoreClickUntil)openCard()});
+const openCard=e=>openWorkspaceLink(site.url,e);a.addEventListener('click',e=>openByLinkEvent(e,site.url));a.addEventListener('auxclick',e=>{if(e.button===1)openByLinkEvent(e,site.url)});
 const isCardControl=el=>!!el.closest('button,a,input,select,textarea,[role=button]');
 c.addEventListener('click',e=>{
  if(state.cardEditing||Date.now()<ignoreClickUntil||isCardControl(e.target))return;
- openCard();
+ openCard(e);
 });
+c.addEventListener('auxclick',e=>{if(e.button===1&&!isCardControl(e.target)&&!state.cardEditing){e.preventDefault();openCard(e)}});
 c.addEventListener('keydown',e=>{
  if(e.target!==c||state.cardEditing||Date.now()<ignoreClickUntil)return;
  if(e.key==='Enter'||e.key===' '){
@@ -290,7 +370,45 @@ function movementNotice(message,undo){undoOperation=undo||null;clearTimeout(undo
 function nodePosition(id){const walk=(arr)=>{for(const n of arr){if(n.id===id)return {parentId:n.parentId,index:n.index};const found=walk(n.children||[]);if(found)return found}return null};return walk(nodes)}
 async function moveNativeBookmark(id,parentId,index=undefined){const pos=nodePosition(id);if(!pos)throw Error('找不到原位置');recordEditMove(id,pos);const args={parentId};if(index!==undefined)args.index=index;await chrome.bookmarks.move(id,args);await refresh();movementNotice('已移動至「'+(folders.find(f=>f.id===parentId)?.title||'書籤資料夾')+'」',async()=>{await chrome.bookmarks.move(id,{parentId:pos.parentId,index:pos.index})})}
 function folderIsDescendant(parent,id){return folderDesc(id).has(parent)}
-async function moveFolderRelative(id,targetId,after){if(id===targetId||folderIsDescendant(targetId,id))return;const target=folders.find(f=>f.id===targetId),position=nodePosition(id);if(!target||!position)return;recordEditMove(id,position);const currentNodes=await chrome.bookmarks.getChildren(target.parentId);let targetIndex=currentNodes.findIndex(n=>n.id===targetId);if(targetIndex<0)return;const same=position.parentId===target.parentId;if(same&&position.index<targetIndex)targetIndex--;const index=targetIndex+(after?1:0);await chrome.bookmarks.move(id,{parentId:target.parentId,index});await refresh();movementNotice('已調整資料夾順序',async()=>{await chrome.bookmarks.move(id,{parentId:position.parentId,index:position.index})})}
+// Resolve the intended sibling order AFTER removing the dragged item.
+function requestedSiblingOrder(siblings,movingId,targetId,after){
+ const without=siblings.map(n=>n.id).filter(id=>id!==movingId);
+ const at=without.indexOf(targetId);
+ if(at<0)throw Error('無法找到目標資料夾的實際位置');
+ without.splice(at+(after?1:0),0,movingId);
+ return without;
+}
+async function moveFolderWithVerifiedOrder(id,parentId,expected){
+ const wanted=expected.indexOf(id);
+ if(wanted<0)throw Error('移動目標順序不完整');
+ const verify=async()=> (await chrome.bookmarks.getChildren(parentId)).map(n=>n.id);
+ const equals=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
+ await chrome.bookmarks.move(id,{parentId,index:wanted});
+ let actual=await verify();
+ // Explicitly verify Chrome's persisted order rather than trusting visual reorder.
+ if(!equals(actual,expected)){
+  const actualAt=actual.indexOf(id);
+  const correction=wanted+(actualAt<wanted?1:-1);
+  if(correction>=0&&correction<=actual.length){
+   await chrome.bookmarks.move(id,{parentId,index:correction});
+   actual=await verify();
+  }
+ }
+ if(!equals(actual,expected))throw Error('Chrome 書籤順序未正確保存，已取消成功提示');
+}
+async function moveFolderRelative(id,targetId,after){
+ if(id===targetId||folderIsDescendant(targetId,id))return;
+ const target=folders.find(f=>f.id===targetId),position=nodePosition(id);
+ if(!target||!position)return;
+ recordEditMove(id,position);
+ const siblingNodes=await chrome.bookmarks.getChildren(target.parentId);
+ const expected=requestedSiblingOrder(siblingNodes,id,targetId,after);
+ if(position.parentId===target.parentId&&expected.indexOf(id)===position.index)return;
+ if(position.parentId===target.parentId)await moveFolderWithVerifiedOrder(id,target.parentId,expected);
+ else await chrome.bookmarks.move(id,{parentId:target.parentId,index:expected.indexOf(id)});
+ await refresh();
+ movementNotice('已調整資料夾順序',async()=>{await chrome.bookmarks.move(id,{parentId:position.parentId,index:position.index})});
+}
 function getDragPayload(e){try{return JSON.parse(e.dataTransfer.getData('text/plain'))}catch{return dragSource}}
 
 // V2.2.8.62: sidebar folders use a self-contained pointer drag state. The
@@ -338,7 +456,7 @@ async function moveSidebarFolder(d,target){
  if(!target)return;
  const source=nodePosition(d.id);if(!source)throw Error('找不到來源資料夾');
  const {id,zone}=target;
- let parentId,index,description;
+ let parentId,index,description,expected=null;
  if(zone==='inside'){
   parentId=id;
   if(source.parentId===parentId)return;
@@ -349,13 +467,20 @@ async function moveSidebarFolder(d,target){
   if(!targetPos)throw Error('找不到目標資料夾');
   parentId=targetPos.parentId;
   if(folderDesc(d.id).has(parentId))throw Error('不能移到自己的子資料夾');
-  index=targetPos.index+(zone==='after'?1:0);
-  if(source.parentId===parentId&&source.index<index)index--;
+  const siblings=await chrome.bookmarks.getChildren(parentId);
+  expected=requestedSiblingOrder(siblings,d.id,id,zone==='after');
+  index=expected.indexOf(d.id);
   if(source.parentId===parentId&&source.index===index)return;
   description='已調整資料夾順序';
  }
- const args={parentId};if(index!==undefined)args.index=index;
- await chrome.bookmarks.move(d.id,args);
+ if(expected&&source.parentId===parentId){
+  await moveFolderWithVerifiedOrder(d.id,parentId,expected);
+ }else{
+  const args={parentId};if(index!==undefined)args.index=index;
+  await chrome.bookmarks.move(d.id,args);
+  if(expected){const actual=(await chrome.bookmarks.getChildren(parentId)).map(n=>n.id);
+   if(actual.length!==expected.length||actual.some((v,i)=>v!==expected[i]))throw Error('跨層排序結果未與 Chrome 書籤一致');}
+ }
  await refresh();
  movementNotice(description,async()=>{await chrome.bookmarks.move(d.id,{parentId:source.parentId,index:source.index})});
 }
@@ -1211,7 +1336,20 @@ $('#importConfig').onchange=async e=>{
  }finally{restorationBusy261=false}
 };$('#resetSettings').onclick=async()=>{if(!confirm('僅還原外觀、字體和版面設定？常用網站與書籤保留。'))return;for(const k of ['theme','font','fontSize','radius','density','bgImage','visible','blockOrder','editing','wsMode'])state[k]=clone(defaults[k]);paletteMainColor=defaults.theme.accent.toUpperCase();state.paletteBase=paletteMainColor;state.activeColorSource='preset';state.fixedThemeId=null;state.paletteSaturation=50;state.paletteBrightness=50;state.paletteMode='neutral';paletteVariant=0;state.paletteVariant=0;locks={};state.colorLocks={};state.lockedColorValues={};state.manualThemeOverrides={};await save();applySettings();render();renderTheme();showSuggestions();renderPaletteHistory()};
 async function importSeed(){if(!confirm('匯入內建的 3 筆範例網址？已存在的網址會跳過，不會刪除原本書籤。'))return;try{const seed=await(await fetch('seed.json')).json(),existing=new Set(items.map(x=>safeUrl(x.url))),root=nodes[0]?.children?.find(x=>x.id==='1')||nodes[0]?.children?.find(x=>!x.url);if(!root)throw Error('找不到 Chrome 書籤列');const title='我的書籤工作台｜整理匯入';let base=(await chrome.bookmarks.getChildren(root.id)).find(x=>!x.url&&x.title===title);if(!base)base=await chrome.bookmarks.create({parentId:root.id,title});let count=0;const cache=new Map();for(const x of seed){const url=safeUrl(x.url);if(!url||existing.has(url))continue;let id=base.id;for(const name of [x.category||'未分類',x.sub||'其他']){const key=id+':'+name;if(cache.has(key)){id=cache.get(key);continue}let f=(await chrome.bookmarks.getChildren(id)).find(v=>!v.url&&v.title===name);if(!f)f=await chrome.bookmarks.create({parentId:id,title:name});cache.set(key,f.id);id=f.id}await chrome.bookmarks.create({parentId:id,title:x.name||x.url,url});existing.add(url);count++}await refresh();toast('完成匯入 '+count+' 筆；重複已跳過')}catch(err){toast('匯入失敗：'+err.message)}}$('#importSeed').onclick=importSeed;$('#importSeedSettings').onclick=importSeed;
-chrome.bookmarks.onCreated.addListener(refresh);chrome.bookmarks.onRemoved.addListener(refresh);chrome.bookmarks.onMoved.addListener(refresh);chrome.bookmarks.onChanged.addListener(refresh);
+chrome.bookmarks.onCreated.addListener(()=>void refresh());
+chrome.bookmarks.onRemoved.addListener((id)=>{
+ // Update immediately; refresh additionally handles a deleted folder's descendants.
+ let changed=false;
+ for(const space of state.spaces){const before=space.quick.length;
+  space.quick=space.quick.filter(q=>String(q.bookmarkId||'')!==String(id));
+  if(before!==space.quick.length)changed=true;
+ }
+ if(state.favorites[id]){delete state.favorites[id];changed=true}
+ if(changed)void save().catch(error=>console.error('已刪書籤捷徑同步失敗',error));
+ void refresh();
+});
+chrome.bookmarks.onMoved.addListener(()=>void refresh());
+chrome.bookmarks.onChanged.addListener(()=>void refresh());
 // On a *new document*, verify the previous import again using real Chrome storage.
 // Keep a bounded recovery journal so a crashed/aborted render never silently loses settings.
 async function verifyRestoreAtStartup261(){

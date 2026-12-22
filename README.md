@@ -6,16 +6,16 @@
 
 **把每天的網路工作，整理成自己的空間。**
 
-`Manifest V3` · `v2.2.8.62` · `繁體中文` · `Chrome`
+`Manifest V3` · `原始碼 v2.2.8.67 公開候選` · `繁體中文` · `Chrome`
 
-[下載候選版](https://github.com/Enas31-tech/Chrome-Bookmark-Workspace/releases/download/v2.2.8.62/Chrome-Bookmark-Workspace-v2.2.8.62.zip) · [安裝指南](INSTALL.md) · [專案網站](https://enas31-tech.github.io/Chrome-Bookmark-Workspace/)
+[下載已發布的 v2.2.8.62 候選版](https://github.com/Enas31-tech/Chrome-Bookmark-Workspace/releases/download/v2.2.8.62/Chrome-Bookmark-Workspace-v2.2.8.62.zip) · [安裝指南](INSTALL.md) · [專案網站](https://enas31-tech.github.io/Chrome-Bookmark-Workspace/)
 
 <a href="https://enas31-tech.github.io/Chrome-Bookmark-Workspace/support/"><img src="https://img.shields.io/badge/%E8%AB%8B%E4%BD%9C%E8%80%85%E5%96%9D%E5%92%96%E5%95%A1-f59e0b?style=for-the-badge" alt="請作者喝咖啡" width="220"></a>
 
 </div>
 
 > [!IMPORTANT]
-> 此為首次 GitHub 發布候選包，GitHub Release 為候選版本，尚未上架 Chrome 線上應用程式商店。原始授權與第三方圖標權利仍需確認。
+> 公開原始碼候選以 v2.2.8.67 為基準，已發布的 Release ZIP 仍為 v2.2.8.62。新版在跨分頁儲存與跨設定檔還原問題完成修正及驗收前，不建議用於正式書籤。公開版保留三筆通用範例及原有圖標，不包含私人書籤或未確認授權的截圖圖示。尚未上架 Chrome 線上應用程式商店。
 
 ## 功能特色
 

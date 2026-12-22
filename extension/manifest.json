@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "我的書籤工作台 V2.2.8.62",
-  "version": "2.2.8.62",
-  "description": "側邊欄資料夾直接拖曳排序、跨層移動與書籤拖放。保留 JSON 還原功能。",
+  "name": "我的書籤工作台 V2.2.8.67",
+  "version": "2.2.8.67",
+  "description": "書籤工作台：側邊欄拖曳、快捷鍵及書籤變更同步；保留 JSON 還原。",
   "permissions": [
     "bookmarks",
     "storage",
