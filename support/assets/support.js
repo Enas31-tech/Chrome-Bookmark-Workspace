@@ -46,7 +46,7 @@
     button.setAttribute("aria-selected", "false");
     button.tabIndex = -1;
     addText(button, "strong", "method-name", name);
-    addText(button, "span", "method-kind", method.type === "online" ? "線上付款" : "銀行／郵局轉帳");
+    addText(button, "span", "method-kind", method.type === "online" ? "線上付款" : "銀行／掃碼轉帳");
     button.addEventListener("click", () => selectPayment(index));
     optionsRoot.appendChild(button);
     return { method, name, imagePath, button };
@@ -108,7 +108,6 @@
     "謝謝你的支持！每一份心意，都是讓專案繼續前進的小小動力 ♡";
   const homeUrl = safeHomeUrl(config.homeUrl);
   document.getElementById("project-home").href = homeUrl;
-  document.getElementById("footer-home").href = homeUrl;
 
   const methods = Array.isArray(sharedPayments) ? sharedPayments : [];
   const items = methods
