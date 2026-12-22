@@ -140,10 +140,10 @@ test('startup restore mismatch never rewrites current workspaceV2',async()=>{
  const expected=base();const updates=[];
  const journal={version:1,phase:'pending',expected,backup:backup([])};
  const chrome={storage:{local:{get:async()=>({workspaceV2:current,J:journal}),set:async v=>updates.push(v)}}};
- const diag=[];
+ const diag=[],locks=fakeLocks(),guarded={...S,exclusive:fn=>S.exclusive(fn,locks)};
  const fn=new Function('navigator','WorkspaceStorage68','WorkspaceBackup59','crypto','TextEncoder','chrome','RESTORE_JOURNAL261','state','recordRestoreDiagnostic261',
   block('async function fingerprintHash68(', '// Actual extension:')+';return verifyRestoreAtStartup261;')(
-  {locks:fakeLocks()},S,B,webcrypto,TextEncoder,chrome,'J',current,async(...a)=>diag.push(a));
+  {locks},guarded,B,webcrypto,TextEncoder,chrome,'J',current,async(...a)=>diag.push(a));
  await fn();
  assert.equal(diag[0][0],'failed');assert.ok(updates.every(v=>!Object.hasOwn(v,'workspaceV2')));
  assert.equal(current.theme.accent,'#abcdef');
