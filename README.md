@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/banner.svg" alt="Bookmark Workspace" width="900">
+<img src="assets/banner.svg" alt="Bookmark Workspace" width="900" height="244">
 
 # 我的書籤工作台
 
@@ -8,9 +8,9 @@
 
 `Manifest V3` · `v2.2.8.62` · `繁體中文` · `Chrome`
 
-[下載候選版](https://github.com/Enas31-tech/Chrome-Bookmark-Workspace/releases/download/v2.2.8.62/Chrome-Bookmark-Workspace-v2.2.8.62.zip) · [安裝指南](INSTALL.md) · [操作手冊](USER-GUIDE.md) · [版本紀錄](CHANGELOG.md)
+[下載候選版](https://github.com/Enas31-tech/Chrome-Bookmark-Workspace/releases/download/v2.2.8.62/Chrome-Bookmark-Workspace-v2.2.8.62.zip) · [安裝指南](INSTALL.md) · [專案網站](https://enas31-tech.github.io/Chrome-Bookmark-Workspace/)
 
-<a href="https://enas31-tech.github.io/Chrome-Bookmark-Workspace/support/"><img src="https://img.shields.io/badge/%E8%AB%8B%E4%BD%9C%E8%80%85%E5%96%9D%E5%92%96%E5%95%A1-f59e0b?style=for-the-badge" alt="請作者喝咖啡"></a>
+<a href="https://enas31-tech.github.io/Chrome-Bookmark-Workspace/support/"><img src="https://img.shields.io/badge/%E8%AB%8B%E4%BD%9C%E8%80%85%E5%96%9D%E5%92%96%E5%95%A1-f59e0b?style=for-the-badge" alt="請作者喝咖啡" width="220"></a>
 
 </div>
 
@@ -41,6 +41,6 @@
 
 ## 文件與維護
 
-[操作手冊](USER-GUIDE.md) · [隱私政策](PRIVACY.md) · [安全說明](SECURITY.md) · [授權待確認](LICENSE-STATUS.md) · [後續規劃](ROADMAP.md) · [發布檢查](PUBLISHING.md)
+[操作手冊](USER-GUIDE.md) · [隱私政策](PRIVACY.md) · [安全說明](SECURITY.md) · [授權待確認](LICENSE-STATUS.md) · [後續規劃](ROADMAP.md) · [發布檢查](PUBLISHING.md) · [版本紀錄](CHANGELOG.md)
 
 非 Google 或 Chrome 官方產品。
