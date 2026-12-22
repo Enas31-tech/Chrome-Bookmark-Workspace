@@ -1,0 +1,203 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const {webcrypto}=require('node:crypto');
+require('../extension/workspace-storage68.js');
+require('../extension/backup-restore60.js');
+const S=global.WorkspaceStorage68,B=global.WorkspaceBackup59;
+const cp=S.copy;
+const code=fs.readFileSync('extension/app.js','utf8');
+function block(from,to){const i=code.indexOf(from),j=code.indexOf(to,i+from.length);assert.ok(i>=0&&j>i,from);return code.slice(i,j);}
+const url1='https://example.com/a',url2='https://example.org/b',other='https://other.example/';
+const base=()=>({spaces:[{id:'local',name:'工作',groups:[{id:'g',name:'一般',subs:[]}],quick:[]}],active:'local',favorites:{'8':true},aliases:{'8':'本機'},theme:{accent:'#112233'},privacy:{remoteSuggestions:false,remoteFavicons:false},folderIcons:{old:'📁'},collapsedFolders:{old:false}});
+const backup=(quick,extras={})=>({type:'bookmark-workspace-v2',backupVersion:5,settings:{spaces:[{id:'foreign',name:'工作',groups:[{id:'g',name:'一般',subs:[]}],quick}],active:'foreign',theme:{accent:'#445566'},...extras}});
+const q=(id,url,bookmarkId)=>({id,url,...(bookmarkId===undefined?{}:{bookmarkId}),group:'g',sub:'all',alias:''});
+function fakeLocks(){let pending=Promise.resolve();return {request(name,opts,fn){assert.equal(name,'bookmark-workspace-v2-storage');const run=pending.catch(()=>{}).then(fn);pending=run;return run;}}}
+function tabSession(state,read,write,locks){
+ let local=cp(state),seen=cp(state);
+ return async desired=>S.exclusive(async()=>{const updated=S.nextState(local,desired,seen,await read());await write(updated.value);local=cp(desired);seen=updated.observed;return updated.value;},locks);
+}
+test('two tab independent changes merge under shared lock',async()=>{
+ const start={theme:{accent:'blue',ink:'black'},spaces:[]};
+ let saved=cp(start);
+ const locks=fakeLocks(),read=async()=>cp(saved),write=async v=>{saved=cp(v)};
+ const a=tabSession(start,read,write,locks),b=tabSession(start,read,write,locks);
+ await Promise.all([a({theme:{accent:'green',ink:'black'},spaces:[]}),b({theme:start.theme,spaces:['new']})]);
+ assert.deepEqual(saved,{theme:{accent:'green',ink:'black'},spaces:['new']});
+});
+test('same-field conflict rejects instead of silently overwriting',()=>{
+ const start={theme:{accent:'blue'}};
+ assert.throws(()=>S.nextState(start,{theme:{accent:'red'}},start,{theme:{accent:'green'}}),/其他分頁/);
+});
+test('a later stale edit cannot overwrite unobserved remote change',()=>{
+ const start={theme:{accent:'blue'},quick:[]},latest={theme:{accent:'green'},quick:[]};
+ const a=S.nextState(start,{theme:start.theme,quick:['x']},start,latest);
+ assert.deepEqual(a.value,{theme:{accent:'green'},quick:['x']});
+ assert.deepEqual(a.observed,{theme:{accent:'blue'},quick:['x']});
+ assert.throws(()=>S.nextState({theme:start.theme,quick:['x']},{theme:{accent:'red'},quick:['x']},a.observed,a.value),/其他分頁/);
+});
+test('non-overlapping nested settings merge; concurrently edited arrays conflict',()=>{
+ const original={theme:{accent:'blue',ink:'black'},spaces:['a']};
+ assert.deepEqual(S.nextState(original,{theme:{accent:'green',ink:'black'},spaces:['a']},original,{theme:{accent:'blue',ink:'gray'},spaces:['a']}).value.theme,{accent:'green',ink:'gray'});
+ assert.throws(()=>S.nextState(original,{...original,spaces:['b']},original,{...original,spaces:['c']}),/其他分頁/);
+});
+test('initial save and missing old version fields stay usable; concurrent removal fails closed',()=>{
+ assert.deepEqual(S.nextState({a:1},{a:2},undefined,undefined).value,{a:2});
+ const initial=S.nextState({theme:{accent:'blue'},privacy:{remoteFavicons:false}},{theme:{accent:'blue'},privacy:{remoteFavicons:true}},{theme:{accent:'blue'}},{theme:{accent:'blue'}});
+ assert.equal(initial.value.privacy.remoteFavicons,true);
+ assert.throws(()=>S.nextState({a:1},{a:2},{a:1},undefined),/移除/);
+});
+test('no shared Web Locks support fails closed',async()=>{await assert.rejects(S.exclusive(()=>assert.fail('unexpected write'),{}),/不支援安全/);});
+test('quota preflight permits safe writes and rejects oversized combined restore before storage.set',async()=>{
+ let writes=0;
+ const fake={QUOTA_BYTES:2000,getBytesInUse:async k=>k===null?1000:400,set:async()=>writes++};
+ assert.ok((await S.ensureCapacity(fake,{workspaceV2:{text:'abc'}},{reserve:50})).projected<2000);
+ await assert.rejects(S.ensureCapacity(fake,{workspaceV2:{text:'a'.repeat(1000)},workspaceV2BeforeImport261:{text:'b'.repeat(1000)},journal:{phase:'pending'}},{reserve:50}),/儲存空間不足/);
+ assert.equal(writes,0);
+});
+test('malformed quick, invalid URL, duplicates, illegal prototype fields rejected before merge',()=>{
+ for(const v of [[null],[q('q','javascript:alert(1)','42')],[q('q',url1,'42'),q('q',url2,'43')]])assert.throws(()=>B.assertBackup(backup(v)));
+ const polluted=JSON.parse(JSON.stringify(backup([])).replace('"privacy":','"privacy":'));
+ Object.defineProperty(polluted.settings,'__proto__',{value:{polluted:true},enumerable:true});
+ assert.throws(()=>B.assertBackup(polluted),/不安全/);
+ assert.throws(()=>B.assertBackup(backup([],{folderIcons:{'x':{image:'https://remote.example/img'}}})),/圖標/);
+});
+test('cross-profile ID reuse maps by URL; missing and ambiguous remain standalone',()=>{
+ const raw=backup([q('a',url1,'42'),q('b',url2,'77'),q('c','https://missing.example/','88'),q('d',other,'900')],{favorites:{'42':true,'88':true},aliases:{'42':'提供者別名','77':'唯一'},folderIcons:{'x':'📂'},collapsedFolders:{'x':true},selection:'f:x'});
+ raw.bookmarkRefs={'42':url1,'77':url2,'88':'https://missing.example/'};
+ raw.folderRefs={'x':['Bar','工作']};
+ const before=cp(raw),original=base();
+ const native=[{id:'42',url:'https://wrong.example/'},{id:'51',url:url1},{id:'52',url:url2},{id:'11',url:other},{id:'12',url:other}];
+ const {backup:portable,count}=B.prepareImport(raw,native,[{id:'folder-new',titlePath:['Bar','工作']}]);
+ const merged=B.mergeSettings(original,portable),quick=merged.spaces[0].quick;
+ assert.deepEqual(quick.map(x=>x.bookmarkId),['51','52',undefined,undefined]);
+ assert.equal(quick[2].url,'https://missing.example/');
+ assert.deepEqual(merged.favorites,{'8':true,'51':true});
+ assert.equal(merged.aliases['51'],'提供者別名');
+ assert.equal(merged.aliases['8'],'本機');
+ assert.equal(merged.folderIcons['folder-new'],'📂');assert.equal(merged.folderIcons.old,'📁');
+ assert.equal(merged.selection,'f:folder-new');
+ assert.equal(count.detached,2);assert.equal(count.remapped,2);assert.equal(count.skippedAnnotations,1);
+ B.verifyImportedBackup(portable,merged);
+ assert.deepEqual(raw,before);
+});
+test('legacy backup without portable evidence skips unsafe annotation and folder IDs',()=>{
+ const raw=backup([q('a',url1,'42')],{favorites:{'99':true},aliases:{'99':'錯誤 ID'},folderIcons:{'7':'📂'},selection:'f:7',cardOrder:{'7':['42']}});
+ raw.backupVersion=4;
+ const {backup:portable,count}=B.prepareImport(raw,[{id:'42',url:url1},{id:'99',url:other}],[]);
+ const result=B.mergeSettings(base(),portable);
+ assert.equal(result.spaces[0].quick[0].bookmarkId,'42');assert.equal(result.aliases['99'],undefined);
+ assert.equal(result.folderIcons['7'],undefined);assert.equal(result.selection,undefined);
+ assert.equal(count.skippedAnnotations,2);assert.equal(count.skippedFolderSettings,3);
+});
+test('v5 export records only referenced native URLs and folder paths',()=>{
+ const s=base();s.spaces[0].quick.push(q('q',url1,'42'));
+ const r=B.buildPortableRefs(s,[{id:'42',url:url1},{id:'8',url:url2},{id:'unrelated',url:other}],[{id:'old',titlePath:['Root','Folder']},{id:'x',titlePath:['Other']}]);
+ assert.deepEqual(r.bookmarkRefs,{'8':url2,'42':url1});assert.deepEqual(r.folderRefs,{old:['Root','Folder']});
+});
+test('live bookmark updates/deletions still reconcile, independent URLs retained',()=>{
+ const make=new Function('state','items','safeUrl',block('function quickItem(', 'function renderQuick(')+';return {quickItem,reconcileBookmarkShortcuts}');
+ const st=base();st.spaces[0].quick=[q('live',url1,'42'),q('dead',url2,'missing'),q('ind',other),null];
+ const api=make(st,[{id:'42',url:url2}],x=>{try{return new URL(x).href}catch{return null}});
+ assert.ok(api.reconcileBookmarkShortcuts());
+ assert.equal(st.spaces[0].quick.length,2);assert.equal(st.spaces[0].quick[0].url,url2);assert.equal(api.quickItem(st.spaces[0].quick[1]).url,other);
+});
+test('same-layer drag before/after regression including reverse moves',()=>{
+ const requested=new Function(block('function requestedSiblingOrder(', 'async function moveFolderWithVerifiedOrder(')+';return requestedSiblingOrder')();
+ const rows=['A','B','C'].map(id=>({id}));
+ assert.deepEqual(requested(rows,'C','A',false),['C','A','B']);
+ assert.deepEqual(requested(rows,'A','C',true),['B','C','A']);
+ assert.deepEqual(requested(rows,'B','A',false),['B','A','C']);
+ assert.deepEqual(requested(rows,'B','C',true),['A','C','B']);
+});
+test('Ctrl+Shift foreground, Ctrl/middle background and Shift window unchanged',()=>{
+ const actions=[];
+ const chrome={tabs:{create:y=>actions.push(['tab',y.active,y.url])},windows:{create:y=>actions.push(['window',y.focused,y.url])}};
+ const f=new Function('chrome','state','safeUrl','window','location','linkPointerModifiers',block('function resolvedLinkModifiers(','function openByLinkEvent(')+';return openWorkspaceLink')(chrome,{linkOpenMode:'current'},x=>x,{open:()=>{}},{assign:x=>actions.push(['current',x])},null);
+ f(url1,{ctrlKey:true,shiftKey:true});f(url1,{ctrlKey:true});f(url1,{button:1});f(url1,{shiftKey:true});f(url1,null);
+ assert.deepEqual(actions,[['tab',true,url1],['tab',false,url1],['tab',false,url1],['window',true,url1],['current',url1]]);
+});
+test('favicon privacy setting disables external URLs and custom image bypasses automatic fetch',()=>{
+ const makeTag=t=>({tag:t,className:'',textContent:'',set src(x){this.value=x},get src(){return this.value}});
+ const prepare=new Function('state','document','iconTextFor','setupFavicon',block('function faviconFallback68(','function makeQuickShortcut(')+';return faviconNode68');
+ const off=prepare({privacy:{remoteFavicons:false}},{createElement:makeTag},()=> 'E',()=>{});
+ assert.equal(off(url1).tag,'span');assert.equal(off(url1,'data:image/png;base64,AA==').src,'data:image/png;base64,AA==');
+ const on=prepare({privacy:{remoteFavicons:true}},{createElement:makeTag},()=> 'E',()=>{});
+ assert.match(on(url1).src,/^https:\/\/www.google.com\/s2\/favicons/);
+});
+test('remote suggestions are opt-in, local search still returned',async()=>{
+ const emitted=[],calls=[];const input={value:'測試'};const make=new Function('state','searchInput','localSuggestions','showSmartSuggestions','fetch','AbortController','suggestAbort','suggestSerial',block('async function updateSmartSuggestions(', '\nsearchInput.oninput=')+';return updateSmartSuggestions');
+ const f=async url=>{calls.push(url);return {ok:true,json:async()=>['', ['線上']]}}
+ const local=()=>[{kind:'local',label:'本機'}];
+ let search=make({privacy:{remoteSuggestions:false},searchMode:'web',engine:'google'},input,local,r=>emitted.push(r),f,AbortController,null,0);
+ await search();assert.equal(calls.length,0);assert.equal(emitted.at(-1)[0].label,'本機');
+ search=make({privacy:{remoteSuggestions:true},searchMode:'web',engine:'google'},input,local,r=>emitted.push(r),f,AbortController,null,0);
+ await search();assert.equal(calls.length,1);assert.equal(emitted.at(-1)[1].label,'線上');
+});
+test('startup restore mismatch never rewrites current workspaceV2',async()=>{
+ const current=base();current.theme.accent='#abcdef';
+ const expected=base();const updates=[];
+ const journal={version:1,phase:'pending',expected,backup:backup([])};
+ const chrome={storage:{local:{get:async()=>({workspaceV2:current,J:journal}),set:async v=>updates.push(v)}}};
+ const diag=[];
+ const fn=new Function('navigator','WorkspaceStorage68','WorkspaceBackup59','crypto','TextEncoder','chrome','RESTORE_JOURNAL261','state','recordRestoreDiagnostic261',
+  block('async function fingerprintHash68(', '// Actual extension:')+';return verifyRestoreAtStartup261;')(
+  {locks:fakeLocks()},S,B,webcrypto,TextEncoder,chrome,'J',current,async(...a)=>diag.push(a));
+ await fn();
+ assert.equal(diag[0][0],'failed');assert.ok(updates.every(v=>!Object.hasOwn(v,'workspaceV2')));
+ assert.equal(current.theme.accent,'#abcdef');
+});
+test('production save() integrates shared locks, raw baselines and quota',async()=>{
+ const initial={theme:{accent:'blue',ink:'black'},spaces:[]};
+ let persisted=cp(initial);
+ const locks=fakeLocks(),notices=[];
+ const area={QUOTA_BYTES:10485760,get:async()=>({workspaceV2:cp(persisted)}),getBytesInUse:async()=>1000,set:async v=>{persisted=cp(v.workspaceV2)}};
+ const make=new Function('chrome','WorkspaceStorage68','clone','state','storageNotice68','toast','$',
+  'let workspaceSaveQueue=Promise.resolve(),restorationBusy261=false,storageReady68=true,externalChanges68=false,storageFailure68=false,localBaseline68=clone(state),storedBaseline68=clone(state),ownWrite68;const RESTORE_JOURNAL261="J";'+block('function save(){','chrome.storage.onChanged.addListener(')+';return {state,save}');
+ const guarded={...S,exclusive:fn=>S.exclusive(fn,locks)};
+ const a=make({storage:{local:area}},guarded,cp,cp(initial),x=>notices.push(x),()=>{},()=>null);
+ const b=make({storage:{local:area}},guarded,cp,cp(initial),x=>notices.push(x),()=>{},()=>null);
+ a.state.theme.accent='green';b.state.spaces.push('new');
+ await Promise.all([a.save(),b.save()]);
+ assert.deepEqual(persisted,{theme:{accent:'green',ink:'black'},spaces:['new']});
+ b.state.theme.accent='red';await assert.rejects(b.save(),/其他分頁/);
+ assert.equal(persisted.theme.accent,'green');assert.ok(notices.length);
+});
+function importHarness(fileBackup,quota=10485760){
+ const current=base();let data={workspaceV2:cp(current)},reloads=0,confirmations=[],statuses=[],writes=[];
+ const area={QUOTA_BYTES:quota,get:async()=>cp(data),getBytesInUse:async keys=>keys===null?S.estimate(data):S.estimate(Object.fromEntries(keys.filter(k=>Object.hasOwn(data,k)).map(k=>[k,data[k]]))),set:async v=>{writes.push(cp(v));data={...data,...cp(v)}}};
+ const input={};const chrome={storage:{local:area}};
+ const make=new Function('$','WorkspaceBackup59','WorkspaceStorage68','chrome','clone','workspaceSaveQueue','freshNativeRefs68','confirm','importStatus59','fingerprintHash68','verifyPersistentRestore261','recordRestoreDiagnostic261','window','toast',
+  'let restorationBusy261=false,ownWrite68;const RESTORE_JOURNAL261="J";'+block("$('#importConfig').onchange=async e=>{","$('#resetSettings').onclick")+';return $("#importConfig").onchange');
+ const guarded={...S,exclusive:fn=>S.exclusive(fn,fakeLocks())};
+ const handler=make(()=>input,B,guarded,chrome,cp,Promise.resolve(),async()=>({bookmarks:[{id:'51',url:url1}],folders:[]}),msg=>{confirmations.push(msg);return true},(msg,b)=>statuses.push([msg,b]),async value=>String(B.settingFingerprint(value).length),async (backup,target)=>{B.verifyImportedBackup(backup,data.workspaceV2);assert.deepEqual(data.workspaceV2,target)},async()=>{}, {location:{reload(){reloads++}}},()=>{});
+ const inputFile={target:{files:[{size:JSON.stringify(fileBackup).length,text:async()=>JSON.stringify(fileBackup)}],value:'file.json'}};
+ return {run:async()=>{await handler(inputFile);return {data,writes,reloads,confirmations,statuses,current}}};
+}
+test('production import rejects malformed input without writing workspace',async()=>{
+ const r=await importHarness(backup([null])).run();
+ assert.equal(r.writes.length,0);assert.equal(r.confirmations.length,0);assert.equal(r.reloads,0);assert.deepEqual(r.data.workspaceV2,r.current);
+});
+test('production import checks capacity first and makes one protected workspace commit',async()=>{
+ const input=backup([q('q1',url1,'42'),q('q2','https://missing.example/','88')]);
+ let r=await importHarness(input,1000).run();assert.equal(r.writes.length,0);assert.equal(r.reloads,0);assert.deepEqual(r.data.workspaceV2,r.current);
+ r=await importHarness(input).run();assert.equal(r.writes.length,1);assert.equal(r.reloads,1);
+ assert.equal(r.data.J.version,2);assert.ok(!Object.hasOwn(r.data.J,'backup'));assert.ok(!Object.hasOwn(r.data.J,'expected'));
+ assert.equal(r.data.workspaceV2.spaces[0].quick[0].bookmarkId,'51');assert.ok(!Object.hasOwn(r.data.workspaceV2.spaces[0].quick[1],'bookmarkId'));
+ assert.deepEqual(r.data.workspaceV2BeforeImport261,r.current);
+});
+test('storage reduction can recover capacity without sacrificing strict import reserve',async()=>{
+ const fake={QUOTA_BYTES:2000,getBytesInUse:async k=>k===null?1980:1500};
+ const updates={workspaceV2:{text:'a'.repeat(1380)}};
+ await assert.rejects(S.ensureCapacity(fake,updates,{reserve:250}),/儲存空間不足/);
+ const result=await S.ensureCapacity(fake,updates,{reserve:250,allowReduction:true});
+ assert.ok(result.projected<result.used);
+});
+test('malformed palette snapshots rejected, valid history and empty slots supported',()=>{
+ assert.throws(()=>B.assertBackup(backup([],{paletteHistory:[null]})),/配色歷史/);
+ assert.throws(()=>B.assertBackup(backup([],{savedPalettes:[{theme:{}}]})),/自訂配色/);
+ const theme=Object.fromEntries(['accent','bg','card','ink','muted','line','soft'].map(k=>[k,'#445566']));
+ const valid={theme,paletteBase:'#123456',name:'測試'};
+ assert.doesNotThrow(()=>B.assertBackup(backup([],{paletteHistory:[valid],savedPalettes:[valid,null,null]})));
+});

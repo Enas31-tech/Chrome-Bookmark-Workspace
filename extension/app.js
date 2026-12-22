@@ -1,26 +1,58 @@
 
 (()=>{'use strict';
 const $=q=>document.querySelector(q), $$=q=>[...document.querySelectorAll(q)];
-const defaults={version:2,spaces:[{id:'work',name:'日常工作',icon:'💼',groups:[{id:'general',name:'全部常用',subs:[]}],quick:[]},{id:'design',name:'設計創作',icon:'🎨',groups:[{id:'general',name:'設計工具',subs:[{id:'resources',name:'素材資源'},{id:'fonts',name:'字型'}]}],quick:[]},{id:'personal',name:'私人生活',icon:'🏠',groups:[{id:'general',name:'日常網站',subs:[]}],quick:[]}],active:'work',wsMode:'dock',favorites:{},aliases:{},selection:'all',group:'all',sub:'all',engine:'google',searchMode:'web',imageSearchHistory:[],linkOpenMode:'current',searchHistory:[],cardMode:'compact',theme:{accent:'#2e7184',bg:'#f4f7f8',card:'#ffffff',ink:'#203f50',muted:'#8a9daa',line:'#dce6ea',soft:'#e5f0f2'},font:'system',fontSize:15,radius:15,density:'normal',bgImage:'',blockOrder:['web','frequent','all'],visible:{web:true,bookmark:true,frequent:true,all:true},editing:false,cardEditing:false,cardOrder:{},iconPrefs:{size:32,columns:7,gap:14,lines:2,shape:"circle"},iconPrefsByArea:{quick:{size:32,columns:7,gap:14,lines:2,shape:"circle"},all:{size:32,columns:7,gap:14,lines:2,shape:"circle"}}};
+const defaults={version:2,privacy:{remoteSuggestions:false,remoteFavicons:false},spaces:[{id:'work',name:'日常工作',icon:'💼',groups:[{id:'general',name:'全部常用',subs:[]}],quick:[]},{id:'design',name:'設計創作',icon:'🎨',groups:[{id:'general',name:'設計工具',subs:[{id:'resources',name:'素材資源'},{id:'fonts',name:'字型'}]}],quick:[]},{id:'personal',name:'私人生活',icon:'🏠',groups:[{id:'general',name:'日常網站',subs:[]}],quick:[]}],active:'work',wsMode:'dock',favorites:{},aliases:{},selection:'all',group:'all',sub:'all',engine:'google',searchMode:'web',imageSearchHistory:[],linkOpenMode:'current',searchHistory:[],cardMode:'compact',theme:{accent:'#2e7184',bg:'#f4f7f8',card:'#ffffff',ink:'#203f50',muted:'#8a9daa',line:'#dce6ea',soft:'#e5f0f2'},font:'system',fontSize:15,radius:15,density:'normal',bgImage:'',blockOrder:['web','frequent','all'],visible:{web:true,bookmark:true,frequent:true,all:true},editing:false,cardEditing:false,cardOrder:{},iconPrefs:{size:32,columns:7,gap:14,lines:2,shape:"circle"},iconPrefsByArea:{quick:{size:32,columns:7,gap:14,lines:2,shape:"circle"},all:{size:32,columns:7,gap:14,lines:2,shape:"circle"}}};
 let state=structuredClone(defaults),nodes=[],items=[],folders=[],parents=new Map(),bookQ='',editSite=null,simpleAction=null,dragQuick=null,timer;
 const clone=o=>JSON.parse(JSON.stringify(o)), uid=()=>crypto.randomUUID(),safeUrl=s=>{try{const u=new URL(s.trim());return ['http:','https:'].includes(u.protocol)?u.href:null}catch{return null}},toast=s=>{const el=$('#toast');el.textContent=s;el.classList.add('show');clearTimeout(timer);timer=setTimeout(()=>el.classList.remove('show'),3300)};
-function normalize(){state.linkOpenMode=['new','current','background'].includes(state.linkOpenMode)?state.linkOpenMode:'current';state.searchHistory=Array.isArray(state.searchHistory)?state.searchHistory.filter(x=>typeof x==='string').slice(0,20):[];state.searchMode='web';state.imageSearchHistory=Array.isArray(state.imageSearchHistory)?state.imageSearchHistory.filter(x=>typeof x==='string').slice(0,20):[];if(state.font==='rounded')state.font='sans';if(!Array.isArray(state.spaces)||!state.spaces.length)state.spaces=clone(defaults.spaces);if(!state.spaces.some(s=>s.id===state.active))state.active=state.spaces[0].id;state.spaces.forEach(s=>{s.groups=Array.isArray(s.groups)?s.groups:[];s.quick=Array.isArray(s.quick)?s.quick:[];if(!s.groups.length)s.groups=[{id:uid(),name:'一般',subs:[]}]});state.theme={...defaults.theme,...(state.theme||{})};state.visible={...defaults.visible,...(state.visible||{})};state.blockOrder=(Array.isArray(state.blockOrder)?state.blockOrder:defaults.blockOrder).filter(x=>x!=='bookmark');state.favorites=state.favorites||{};state.folderIcons=state.folderIcons||{};state.collapsedFolders=state.collapsedFolders||{};state.aliases=state.aliases||{};state.cardOrder=state.cardOrder||{};state.iconPrefs={...defaults.iconPrefs,...(state.iconPrefs||{})};if(!state.iconPrefsByArea){state.iconPrefsByArea={quick:{...state.iconPrefs},all:{...state.iconPrefs}}}for(const scope of ['quick','all']){state.iconPrefsByArea[scope]={...defaults.iconPrefs,...(state.iconPrefsByArea[scope]||{})}}state.dockSize=Math.max(36,Math.min(80,Number(state.dockSize)||48));state.cardEditing=false;state.spaces.forEach(w=>{w.iconImage=w.iconImage||'';w.description=w.description||''});state.activeIconTarget=state.activeIconTarget||'workspace';state.paletteVariant=Number.isSafeInteger(state.paletteVariant)?Math.max(0,state.paletteVariant):0;state.contrastMode=({offset:'vintage',triad:'lightness'}[state.contrastMode]||state.contrastMode);state.contrastMode=['auto','direct','split','vintage','lightness','manual'].includes(state.contrastMode)?state.contrastMode:'auto';state.manualContrastAccent=/^#[0-9a-f]{6}$/i.test(state.manualContrastAccent||'')?state.manualContrastAccent.toUpperCase():null;state.contrastCoverage=Math.max(5,Math.min(30,Number(state.contrastCoverage)||15));state.paletteBase=/^#[0-9a-f]{6}$/i.test(state.paletteBase||"")?state.paletteBase.toUpperCase():(state.theme.accent||defaults.theme.accent).toUpperCase();state.paletteHistory=Array.isArray(state.paletteHistory)?state.paletteHistory.filter(x=>x&&x.theme&&/^#[0-9a-f]{6}$/i.test(x.paletteBase||"")).slice(0,5):[];state.contrastStrength=Math.max(10,Math.min(75,Number(state.contrastStrength)||40));state.customBaseColor=/^#[0-9a-f]{6}$/i.test(state.customBaseColor||'')?state.customBaseColor.toUpperCase():state.paletteBase;state.activeColorSource=state.activeColorSource==='custom'?'custom':'preset';state.paletteSaturation=Number.isFinite(Number(state.paletteSaturation))?Math.max(0,Math.min(100,Number(state.paletteSaturation))):50;state.paletteBrightness=Number.isFinite(Number(state.paletteBrightness))?Math.max(0,Math.min(100,Number(state.paletteBrightness))):50;state.contrastScope=['low','normal','high'].includes(state.contrastScope)?state.contrastScope:'normal';state.lockedColorValues=state.lockedColorValues&&typeof state.lockedColorValues==='object'?state.lockedColorValues:{};for(const key of Object.keys(state.colorLocks||{})){if(state.colorLocks[key]&&!/^#[0-9a-f]{6}$/i.test(state.lockedColorValues[key]||''))state.lockedColorValues[key]=state.theme[key];}state.fixedThemeId=typeof state.fixedThemeId==='string'?state.fixedThemeId:null;state.savedPalettes=Array.isArray(state.savedPalettes)?state.savedPalettes.slice(0,3):[];while(state.savedPalettes.length<3)state.savedPalettes.push(null)}
-// V2.2.8.17: serialize all workspace writes. Each operation writes a frozen
-// snapshot so older asynchronous saves cannot overwrite a newer palette slot.
+function normalize(){
+ state.privacy={remoteSuggestions:state.privacy?.remoteSuggestions===true,remoteFavicons:state.privacy?.remoteFavicons===true};
+ state.selection=typeof state.selection==='string'?state.selection:'all';
+ if(Array.isArray(state.spaces))state.spaces=state.spaces.filter(w=>w&&typeof w.id==='string'&&typeof w.name==='string'&&w.name.trim());
+ state.linkOpenMode=['new','current','background'].includes(state.linkOpenMode)?state.linkOpenMode:'current';state.searchHistory=Array.isArray(state.searchHistory)?state.searchHistory.filter(x=>typeof x==='string').slice(0,20):[];state.searchMode='web';state.imageSearchHistory=Array.isArray(state.imageSearchHistory)?state.imageSearchHistory.filter(x=>typeof x==='string').slice(0,20):[];if(state.font==='rounded')state.font='sans';if(!Array.isArray(state.spaces)||!state.spaces.length)state.spaces=clone(defaults.spaces);if(!state.spaces.some(s=>s.id===state.active))state.active=state.spaces[0].id;state.spaces.forEach(s=>{s.groups=Array.isArray(s.groups)?s.groups:[];s.quick=Array.isArray(s.quick)?s.quick.filter(q=>q&&typeof q.id==='string'&&safeUrl(q.url)):[];if(!s.groups.length)s.groups=[{id:uid(),name:'一般',subs:[]}]});state.theme={...defaults.theme,...(state.theme||{})};state.visible={...defaults.visible,...(state.visible||{})};state.blockOrder=(Array.isArray(state.blockOrder)?state.blockOrder:defaults.blockOrder).filter(x=>x!=='bookmark');state.favorites=state.favorites||{};state.folderIcons=state.folderIcons||{};state.collapsedFolders=state.collapsedFolders||{};state.aliases=state.aliases||{};state.cardOrder=state.cardOrder||{};state.iconPrefs={...defaults.iconPrefs,...(state.iconPrefs||{})};if(!state.iconPrefsByArea){state.iconPrefsByArea={quick:{...state.iconPrefs},all:{...state.iconPrefs}}}for(const scope of ['quick','all']){state.iconPrefsByArea[scope]={...defaults.iconPrefs,...(state.iconPrefsByArea[scope]||{})}}state.dockSize=Math.max(36,Math.min(80,Number(state.dockSize)||48));state.cardEditing=false;state.spaces.forEach(w=>{w.iconImage=w.iconImage||'';w.description=w.description||''});state.activeIconTarget=state.activeIconTarget||'workspace';state.paletteVariant=Number.isSafeInteger(state.paletteVariant)?Math.max(0,state.paletteVariant):0;state.contrastMode=({offset:'vintage',triad:'lightness'}[state.contrastMode]||state.contrastMode);state.contrastMode=['auto','direct','split','vintage','lightness','manual'].includes(state.contrastMode)?state.contrastMode:'auto';state.manualContrastAccent=/^#[0-9a-f]{6}$/i.test(state.manualContrastAccent||'')?state.manualContrastAccent.toUpperCase():null;state.contrastCoverage=Math.max(5,Math.min(30,Number(state.contrastCoverage)||15));state.paletteBase=/^#[0-9a-f]{6}$/i.test(state.paletteBase||"")?state.paletteBase.toUpperCase():(state.theme.accent||defaults.theme.accent).toUpperCase();state.paletteHistory=Array.isArray(state.paletteHistory)?state.paletteHistory.filter(x=>x&&x.theme&&/^#[0-9a-f]{6}$/i.test(x.paletteBase||"")).slice(0,5):[];state.contrastStrength=Math.max(10,Math.min(75,Number(state.contrastStrength)||40));state.customBaseColor=/^#[0-9a-f]{6}$/i.test(state.customBaseColor||'')?state.customBaseColor.toUpperCase():state.paletteBase;state.activeColorSource=state.activeColorSource==='custom'?'custom':'preset';state.paletteSaturation=Number.isFinite(Number(state.paletteSaturation))?Math.max(0,Math.min(100,Number(state.paletteSaturation))):50;state.paletteBrightness=Number.isFinite(Number(state.paletteBrightness))?Math.max(0,Math.min(100,Number(state.paletteBrightness))):50;state.contrastScope=['low','normal','high'].includes(state.contrastScope)?state.contrastScope:'normal';state.lockedColorValues=state.lockedColorValues&&typeof state.lockedColorValues==='object'?state.lockedColorValues:{};for(const key of Object.keys(state.colorLocks||{})){if(state.colorLocks[key]&&!/^#[0-9a-f]{6}$/i.test(state.lockedColorValues[key]||''))state.lockedColorValues[key]=state.theme[key];}state.fixedThemeId=typeof state.fixedThemeId==='string'?state.fixedThemeId:null;state.savedPalettes=Array.isArray(state.savedPalettes)?state.savedPalettes.slice(0,3):[];while(state.savedPalettes.length<3)state.savedPalettes.push(null)}
+// V2.2.8.68: scope saves to user changes and coordinate across same-origin new tabs.
 let workspaceSaveQueue=Promise.resolve();
-let restorationBusy261=false;
+let restorationBusy261=false,storageReady68=false,externalChanges68=false,storageFailure68=false;
+let localBaseline68=null,storedBaseline68,ownWrite68;
 const RESTORE_JOURNAL261="workspaceV2RestoreJournal261";
 const RESTORE_DIAGNOSTIC261="workspaceV2RestoreDiagnostic261";
 const current=()=>state.spaces.find(s=>s.id===state.active)||state.spaces[0];
+function storageNotice68(message){
+ let box=$('#storageNotice68');
+ if(!box){box=document.createElement('aside');box.id='storageNotice68';box.className='storageNotice68';box.setAttribute('role','status');document.querySelector('main')?.prepend(box)}
+ box.replaceChildren();
+ const label=document.createElement('span');label.textContent=message;box.append(label);
+ const reload=document.createElement('button');reload.type='button';reload.textContent='重新整理';
+ reload.onclick=()=>{if(confirm('重新整理將捨棄這個分頁尚未儲存的操作，但保留已寫入的設定。確定？'))location.reload()};
+ box.append(reload);box.hidden=false;
+}
 function save(){
- // A user-initiated restore has exclusive ownership of workspaceV2.
- // Do not enqueue any unrelated legacy UI save while it is committing.
- if(restorationBusy261)return workspaceSaveQueue;
+ if(restorationBusy261||!storageReady68){const rejected=Promise.reject(Error('設定正在初始化或還原，未儲存這次操作；請稍後再試。'));rejected.catch(error=>toast(error.message));return rejected;}
  const snapshot=clone(state);
- const task=workspaceSaveQueue.catch(()=>{}).then(()=>chrome.storage.local.set({workspaceV2:snapshot}));
+ const task=workspaceSaveQueue.catch(()=>{}).then(()=>WorkspaceStorage68.exclusive(async()=>{
+  const r=await chrome.storage.local.get(['workspaceV2',RESTORE_JOURNAL261]);
+  if(r[RESTORE_JOURNAL261]?.phase==='pending')throw Error('另一分頁正在驗證還原結果，請重新整理');
+  const latest=r.workspaceV2;
+  const next=WorkspaceStorage68.nextState(localBaseline68,snapshot,storedBaseline68,latest);
+  if(!WorkspaceStorage68.equal(next.value,latest)){
+   await WorkspaceStorage68.ensureCapacity(chrome.storage.local,{workspaceV2:next.value},{allowReduction:true});
+   ownWrite68=clone(next.value);
+   await chrome.storage.local.set({workspaceV2:next.value});
+  }
+  localBaseline68=snapshot;storedBaseline68=next.observed;storageFailure68=false;
+  if(!WorkspaceStorage68.equal(next.observed,next.value)){externalChanges68=true;storageNotice68('其他分頁已有更新，已安全合併本次修改。重新整理可查看最新設定。')}
+  if(!externalChanges68)$('#storageNotice68')?.remove();
+ }));
  workspaceSaveQueue=task;
+ task.catch(error=>{storageFailure68=true;console.error('設定未儲存',error);storageNotice68('設定未儲存：'+error.message);toast('設定未儲存，請查看提示。')});
  return task;
 }
+chrome.storage.onChanged.addListener((changes,area)=>{
+ if(area!=='local'||!changes.workspaceV2||!storageReady68)return;
+ const value=changes.workspaceV2.newValue;
+ if(WorkspaceStorage68.equal(value,ownWrite68)||WorkspaceStorage68.equal(value,storedBaseline68))return;
+ externalChanges68=true;
+ if(!restorationBusy261&&!storageFailure68)storageNotice68('另一個分頁已更新工作台設定。不同欄位的修改可安全合併；若有衝突會停止儲存。重新整理可查看最新設定。');
+});
 async function verifySavedPalette(slot,candidate){
  await workspaceSaveQueue;
  const record=(await chrome.storage.local.get('workspaceV2')).workspaceV2;
@@ -31,7 +63,36 @@ async function verifySavedPalette(slot,candidate){
  }
  return persisted;
 }
-async function loadState(){const r=await chrome.storage.local.get(['workspaceV2','favorites','workspaceV2Backup224']);if(r.workspaceV2){if(!r.workspaceV2Backup224){try{await chrome.storage.local.set({workspaceV2Backup224:clone(r.workspaceV2)})}catch(err){console.warn('歷史設定備份失敗，仍繼續載入書籤',err)}}state={...clone(defaults),...r.workspaceV2}}else if(r.favorites)state.favorites=r.favorites;normalize();if(!r.workspaceV2){const latest=(await chrome.storage.local.get('workspaceV2')).workspaceV2;if(!latest)await save();else {state={...clone(defaults),...latest};normalize();}}locks={...(state.colorLocks||{})};paletteMainColor=state.paletteBase;paletteVariant=state.paletteVariant||0;paletteModeSelected=Math.max(0,PaletteEngine.MODES.findIndex(x=>x.id===state.paletteMode));applySettings();applyIconPrefs();}
+async function loadState(){
+ const read=async()=>chrome.storage.local.get(['workspaceV2','favorites','workspaceV2Backup224']);
+ const initialize=async()=>{
+  const r=await read();
+  if(r.workspaceV2){
+   if(!r.workspaceV2Backup224){
+    try{
+     const historical={workspaceV2Backup224:clone(r.workspaceV2)};
+     await WorkspaceStorage68.ensureCapacity(chrome.storage.local,historical);
+     await chrome.storage.local.set(historical);
+    }catch(err){console.warn('歷史設定備份未寫入，原始資料保留',err)}
+   }
+   state={...clone(defaults),...r.workspaceV2};normalize();
+   storedBaseline68=clone(r.workspaceV2);localBaseline68=clone(state);
+  }else{
+   if(r.favorites)state.favorites=r.favorites;normalize();
+   await WorkspaceStorage68.ensureCapacity(chrome.storage.local,{workspaceV2:state});
+   ownWrite68=clone(state);await chrome.storage.local.set({workspaceV2:clone(state)});
+   storedBaseline68=clone(state);localBaseline68=clone(state);
+  }
+  storageReady68=true;
+ };
+ if(navigator.locks?.request)await WorkspaceStorage68.exclusive(initialize);
+ else {
+  const r=await read();if(r.workspaceV2)state={...clone(defaults),...r.workspaceV2};else if(r.favorites)state.favorites=r.favorites;
+  normalize();localBaseline68=clone(state);storedBaseline68=r.workspaceV2?clone(r.workspaceV2):undefined;storageReady68=true;
+  storageNotice68('此 Chrome 版本不支援安全跨分頁儲存；可閱讀或匯出設定，請更新 Chrome 後再修改。');
+ }
+ locks={...(state.colorLocks||{})};paletteMainColor=state.paletteBase;paletteVariant=state.paletteVariant||0;paletteModeSelected=Math.max(0,PaletteEngine.MODES.findIndex(x=>x.id===state.paletteMode));applySettings();applyIconPrefs();
+}
 function parseTree(tree){nodes=tree;items=[];folders=[];parents=new Map();function rec(ns,path=[],level=0){for(const n of ns){if(n.parentId)parents.set(n.id,n.parentId);if(n.url){if(safeUrl(n.url))items.push({...n,path:path.join(' / '),folderId:n.parentId})}else{if(!['0','1','2'].includes(n.id))folders.push({id:n.id,title:n.title,depth:level,path:[...path,n.title].join(' / '),parentId:n.parentId});rec(n.children||[],n.title?[...path,n.title]:path,level+1)}}}rec(tree)}
 // V2.2.8.54: distinguish empty bookmarks, Chrome API failures and render failures.
 let bookmarkLoadBusy=false,bookmarkRefreshPending=false;
@@ -48,7 +109,7 @@ async function refresh(){
  try{
   if(!chrome?.bookmarks?.getTree)throw Error('Chrome 書籤 API 無法使用，請確認擴充功能已啟用並具有書籤權限');
   const tree=await Promise.race([chrome.bookmarks.getTree(),new Promise((_,reject)=>setTimeout(()=>reject(Error('讀取書籤逾時，請重試')),12000))]);
-  if(!Array.isArray(tree))throw Error('Chrome 回傳了無效的書籤資料');
+  if(!Array.isArray(tree)||!tree.length||!Array.isArray(tree[0]?.children))throw Error('Chrome 回傳了無效的書籤資料，保留既有捷徑');
   parseTree(tree);
   // Do not persist stale cached URLs after a Chrome bookmark was removed.
   if(reconcileBookmarkShortcuts())await save();
@@ -178,6 +239,7 @@ b.addEventListener('click',e=>{if(wsLongPressed){e.stopImmediatePropagation();e.
 b.addEventListener('dragstart',e=>{stopWsPress();e.dataTransfer.setData('text/workspace',w.id)});b.addEventListener('dragover',e=>e.preventDefault());b.addEventListener('drop',async e=>{e.preventDefault();const id=e.dataTransfer.getData('text/workspace');const a=state.spaces.findIndex(x=>x.id===id),z=state.spaces.findIndex(x=>x.id===w.id);if(a<0||z<0||a===z)return;state.spaces.splice(z,0,state.spaces.splice(a,1)[0]);await save();renderSwitch();renderWSPreview()});const ic=iconElement(w);const name=document.createElement('span');name.className='wsText';name.textContent=w.name;b.append(ic,name);el.append(b)}}
 async function changeWS(id){if(id!==state.active)wsInlineResetFields();state.active=id;state.group='all';state.sub='all';await save();render();if($('#settings').open)renderWSPreview();window.dispatchEvent(new CustomEvent('workspace-guide:action',{detail:{type:'workspace'}}))}
 function quickItem(ref){
+ if(!ref||typeof ref!=='object'||!safeUrl(ref.url))return null;
  // A bookmark-backed shortcut is bound to its Chrome bookmark ID, NOT a cached URL.
  // Never resurrect a removed bookmark as a local URL shortcut.
  if(ref.bookmarkId!==undefined&&ref.bookmarkId!==null&&String(ref.bookmarkId)!=='')
@@ -192,7 +254,7 @@ function reconcileBookmarkShortcuts(){
  let changed=false;
  for(const space of state.spaces){
   const prior=space.quick.length;
-  space.quick=space.quick.filter(ref=>!ref.bookmarkId||live.has(String(ref.bookmarkId)));
+  space.quick=space.quick.filter(ref=>ref&&typeof ref==='object'&&(!ref.bookmarkId||live.has(String(ref.bookmarkId))));
   if(space.quick.length!==prior)changed=true;
   for(const ref of space.quick){
    if(!ref.bookmarkId)continue;
@@ -264,12 +326,19 @@ function openByLinkEvent(e,url){
 
 const iconTextFor=(url)=>{try{return new URL(url).hostname.replace(/^www\./,'').charAt(0).toUpperCase()||'↗'}catch{return '↗'}};
 function setupFavicon(img,url,custom=false){if(custom)return;img.addEventListener('error',()=>{if(!img.isConnected)return;const span=document.createElement('span');span.className='faviconFallback';span.textContent=iconTextFor(url);span.title='網站圖標無法載入';img.replaceWith(span)},{once:true});img.addEventListener('load',()=>{if(img.naturalWidth===0)img.dispatchEvent(new Event('error'))},{once:true})}
+function faviconFallback68(url){const span=document.createElement('span');span.className='faviconFallback';span.textContent=iconTextFor(url);span.title='使用本機文字圖標';return span}
+function faviconNode68(url,custom=''){
+ if(!custom&&!state.privacy.remoteFavicons)return faviconFallback68(url);
+ const img=document.createElement('img');img.className='favicon';img.alt='';img.loading='lazy';img.referrerPolicy='no-referrer';
+ setupFavicon(img,url,!!custom);
+ img.src=custom||'https://www.google.com/s2/favicons?domain='+encodeURIComponent(new URL(url).hostname)+'&sz=64';
+ return img;
+}
 function makeQuickShortcut(site,ref){
  const tile=document.createElement('div');tile.className='shortcut';tile.dataset.siteId=ref.id;tile.title=ref.alias||state.aliases[site.id]||site.title;
  const a=document.createElement('a');a.draggable=false;a.className='shortcutLink';a.href=site.url;a.target='_blank';a.rel='noopener noreferrer';
  const orb=document.createElement('span');orb.className='shortcutOrb';
- const img=document.createElement('img');img.src='https://www.google.com/s2/favicons?domain='+encodeURIComponent(new URL(site.url).hostname)+'&sz=64';img.alt='';img.loading='lazy';img.referrerPolicy='no-referrer';
- if(ref.iconImage){img.src=ref.iconImage}else if(ref.iconText){img.remove();const custom=document.createElement('span');custom.className='autoFitIconText';custom.textContent=ref.iconText;orb.append(custom);requestAnimationFrame(()=>fitIconText(custom))}if(!ref.iconText){orb.append(img);setupFavicon(img,site.url,!!ref.iconImage)}const label=document.createElement('span');label.className='shortcutLabel';label.textContent=ref.alias||state.aliases[site.id]||site.title;label.title=label.textContent+'\n'+site.url;
+ if(ref.iconText){const custom=document.createElement('span');custom.className='autoFitIconText';custom.textContent=ref.iconText;orb.append(custom);requestAnimationFrame(()=>fitIconText(custom))}else orb.append(faviconNode68(site.url,ref.iconImage||''));const label=document.createElement('span');label.className='shortcutLabel';label.textContent=ref.alias||state.aliases[site.id]||site.title;label.title=label.textContent+'\n'+site.url;
  a.append(orb,label);tile.append(a);
  // One consistent open action for the title, icon and blank tile surface.
  // Retain the native link's keyboard semantics and the edit-mode safeguards.
@@ -293,7 +362,7 @@ function groupContext(g){const a=prompt('分類「'+g.name+'」：1 重新命名
 function subContext(g,s){const a=prompt('子分類「'+s.name+'」：1 重新命名、2 刪除','1');if(a==='1')simple('renameSub',{g,s});if(a==='2'&&confirm('刪除子分類？網站將回到上層分類。')){g.subs=g.subs.filter(x=>x.id!==s.id);current().quick.forEach(x=>{if(x.sub===s.id)x.sub='all'});state.sub='all';save();renderQuick()}}
 function isQuick(site){return current().quick.some(q=>q.bookmarkId===site.id||q.url===site.url)}
 async function toggleQuick(site){if(isQuick(site)){current().quick=current().quick.filter(q=>q.bookmarkId!==site.id&&q.url!==site.url);toast('已從此工作空間移除捷徑')}else{if(!current().groups.length)current().groups=[{id:uid(),name:'常用網站',subs:[]}];current().quick.push({id:uid(),bookmarkId:site.id,url:site.url,group:current().groups[0].id,sub:'all',alias:''});toast('已加入此工作空間的常用捷徑')}await save();renderQuick();renderAll()}
-function makeCard(site,quick=false,ref=null){const c=document.createElement('article');c.className='card';c.dataset.siteId=site.id;const h=document.createElement('div');h.className='cardHead';const img=document.createElement('img');img.className='favicon';img.alt='';img.loading='lazy';img.referrerPolicy='no-referrer';img.src='https://www.google.com/s2/favicons?domain='+encodeURIComponent(new URL(site.url).hostname)+'&sz=64';setupFavicon(img,site.url);const a=document.createElement('a');a.draggable=false;a.className='siteName';a.href=site.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=quick?(ref.alias||state.aliases[site.id]||site.title):(state.aliases[site.id]||site.title);a.title=a.textContent+'\n'+site.url;h.append(img,a);c.append(h);const domain=document.createElement('div');domain.className='domain';domain.textContent=new URL(site.url).hostname.replace(/^www\./i,'');domain.title=site.url;c.append(domain);const path=document.createElement('div');path.className='path';path.textContent=quick?'常用網站':site.path||'Chrome 書籤';path.title=path.textContent;c.append(path);const foot=document.createElement('div');foot.className='cardbottom';const star=makeButton(isQuick(site)?'★':'☆',async()=>{await toggleQuick(site)},'star'+(isQuick(site)?' on':''));star.title='加入或移除目前工作空間的常用捷徑';star.setAttribute('aria-label',isQuick(site)?'從常用網站移除':'加入常用網站');foot.append(star);
+function makeCard(site,quick=false,ref=null){const c=document.createElement('article');c.className='card';c.dataset.siteId=site.id;const h=document.createElement('div');h.className='cardHead';const img=faviconNode68(site.url);const a=document.createElement('a');a.draggable=false;a.className='siteName';a.href=site.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=quick?(ref.alias||state.aliases[site.id]||site.title):(state.aliases[site.id]||site.title);a.title=a.textContent+'\n'+site.url;h.append(img,a);c.append(h);const domain=document.createElement('div');domain.className='domain';domain.textContent=new URL(site.url).hostname.replace(/^www\./i,'');domain.title=site.url;c.append(domain);const path=document.createElement('div');path.className='path';path.textContent=quick?'常用網站':site.path||'Chrome 書籤';path.title=path.textContent;c.append(path);const foot=document.createElement('div');foot.className='cardbottom';const star=makeButton(isQuick(site)?'★':'☆',async()=>{await toggleQuick(site)},'star'+(isQuick(site)?' on':''));star.title='加入或移除目前工作空間的常用捷徑';star.setAttribute('aria-label',isQuick(site)?'從常用網站移除':'加入常用網站');foot.append(star);
 if(quick){foot.append(makeButton('移除常用',async()=>{current().quick=current().quick.filter(x=>x.id!==ref.id);await save();renderQuick()}));foot.append(makeButton('分類',()=>simple('quickGroup',ref)));foot.append(makeButton('別名',()=>simple('aliasQuick',ref)))}else{foot.append(makeButton('編輯',()=>openEdit(site)));foot.append(makeButton('刪除',()=>removeBookmark(site)))}c.append(foot);c.tabIndex=0;
 // A bookmark card contains real buttons and a title link, so expose it as a group.
 // The group itself is a keyboard-accessible open target while child controls stay independent.
@@ -780,7 +849,7 @@ window.addEventListener('workspace-locale-change',syncImageSearchUI);
 function activateSuggestion(row){dismissSuggestions();if(row.kind==='bookmark')openWorkspaceLink(row.url);else if(row.kind==='space')changeWS(row.id);else doWebSearch(row.value)}
 function showSmartSuggestions(rows){suggestionRows=rows.slice(0,12);suggestIndex=-1;suggestBox.replaceChildren();for(const [i,row] of suggestionRows.entries()){const btn=document.createElement('button');btn.type='button';btn.className='smartSuggestion';btn.setAttribute('role','option');btn.setAttribute('aria-selected','false');const icon=document.createElement('span');icon.className='suggestionIcon';icon.textContent=row.kind==='bookmark'?'▣':row.kind==='space'?'▤':row.kind==='history'?'◷':'⌕';const label=document.createElement('span');label.textContent=row.label;const kind=document.createElement('small');kind.textContent=({bookmark:'我的書籤',space:'工作空間',history:'近期搜尋',online:'搜尋建議'})[row.kind];btn.append(icon,label,kind);btn.onmousedown=e=>e.preventDefault();btn.onclick=()=>activateSuggestion(row);suggestBox.append(btn)}suggestBox.hidden=!rows.length;searchInput.setAttribute('aria-expanded',String(!!rows.length))}
 function localSuggestions(q){const term=q.trim().toLocaleLowerCase();const out=[];const image=state.searchMode==='image';if(term&&!image){const matches=items.filter(x=>[x.title,x.url,x.path,state.aliases[x.id]].some(v=>String(v||'').toLocaleLowerCase().includes(term))).slice(0,5);for(const b of matches)out.push({kind:'bookmark',label:state.aliases[b.id]||b.title,url:b.url});for(const w of state.spaces.filter(w=>w.name.toLocaleLowerCase().includes(term)).slice(0,2))out.push({kind:'space',label:w.name,id:w.id})}for(const h of (image?state.imageSearchHistory:state.searchHistory).filter(x=>!term||x.toLocaleLowerCase().includes(term)).slice(0,3))out.push({kind:'history',label:h,value:h});return out}
-async function updateSmartSuggestions(){const q=searchInput.value.trim(),token=++suggestSerial;if(suggestAbort)suggestAbort.abort();const local=localSuggestions(q);showSmartSuggestions(local);if(!q||(state.searchMode!=='image'&&state.engine!=='google'))return;try{suggestAbort=new AbortController();const response=await fetch('https://suggestqueries.google.com/complete/search?client=firefox&q='+encodeURIComponent(q),{signal:suggestAbort.signal});if(!response.ok)throw Error('搜尋服務暫時無法使用');const json=await response.json();if(token!==suggestSerial)return;const existing=new Set(local.map(x=>x.label.toLocaleLowerCase()));const remote=(Array.isArray(json[1])?json[1]:[]).filter(x=>typeof x==='string'&&!existing.has(x.toLocaleLowerCase())).slice(0,8).map(v=>({kind:'online',label:v,value:v}));showSmartSuggestions([...local,...remote])}catch(e){if(e.name!=='AbortError')console.info('搜尋建議使用本機備援',e.message)}}
+async function updateSmartSuggestions(){const q=searchInput.value.trim(),token=++suggestSerial;if(suggestAbort)suggestAbort.abort();const local=localSuggestions(q);showSmartSuggestions(local);if(!q||!state.privacy.remoteSuggestions||(state.searchMode!=='image'&&state.engine!=='google'))return;try{suggestAbort=new AbortController();const response=await fetch('https://suggestqueries.google.com/complete/search?client=firefox&q='+encodeURIComponent(q),{signal:suggestAbort.signal});if(!response.ok)throw Error('搜尋服務暫時無法使用');const json=await response.json();if(token!==suggestSerial)return;const existing=new Set(local.map(x=>x.label.toLocaleLowerCase()));const remote=(Array.isArray(json[1])?json[1]:[]).filter(x=>typeof x==='string'&&!existing.has(x.toLocaleLowerCase())).slice(0,8).map(v=>({kind:'online',label:v,value:v}));showSmartSuggestions([...local,...remote])}catch(e){if(e.name!=='AbortError')console.info('搜尋建議使用本機備援',e.message)}}
 searchInput.oninput=()=>{clearTimeout(suggestTimer);suggestTimer=setTimeout(updateSmartSuggestions,220)};
 searchInput.onfocus=()=>{clearTimeout(suggestTimer);updateSmartSuggestions()};
 searchInput.onkeydown=e=>{if(e.key==='Escape'){dismissSuggestions();return}if(!suggestBox.hidden&&(e.key==='ArrowDown'||e.key==='ArrowUp')){e.preventDefault();suggestIndex=(suggestIndex+(e.key==='ArrowDown'?1:-1)+suggestionRows.length)%suggestionRows.length;[...suggestBox.children].forEach((b,i)=>{b.classList.toggle('selected',i===suggestIndex);b.setAttribute('aria-selected',String(i===suggestIndex))})}else if(e.key==='Enter'&&!suggestBox.hidden&&suggestIndex>=0){e.preventDefault();activateSuggestion(suggestionRows[suggestIndex])}};
@@ -846,7 +915,7 @@ function wireIconSettings(){
  for(const [id,key] of [['iconLines','lines'],['iconShape','shape']])$('#'+id).addEventListener('change',async e=>{state.iconPrefsByArea[iconEditScope][key]=key==='lines'?Number(e.target.value):e.target.value;applyIconPrefs();renderIconPreview();await save()});
  applyIconPrefs();syncIconControls();
 }
-function applySettings(){if($('#linkOpenMode'))$('#linkOpenMode').value=state.linkOpenMode||'current';const t=state.theme,root=document.documentElement;for(const [k] of themeKeys)root.style.setProperty('--'+k,t[k]);root.style.setProperty('--dock-size',state.dockSize+'px');root.style.setProperty('--radius',state.radius+'px');root.style.setProperty('--fs',state.fontSize+'px');root.style.setProperty('--gap',state.density==='compact'?'10px':state.density==='spacious'?'26px':'18px');
+function applySettings(){if($('#remoteSuggestions68'))$('#remoteSuggestions68').checked=state.privacy.remoteSuggestions;if($('#remoteFavicons68'))$('#remoteFavicons68').checked=state.privacy.remoteFavicons;if($('#linkOpenMode'))$('#linkOpenMode').value=state.linkOpenMode||'current';const t=state.theme,root=document.documentElement;for(const [k] of themeKeys)root.style.setProperty('--'+k,t[k]);root.style.setProperty('--dock-size',state.dockSize+'px');root.style.setProperty('--radius',state.radius+'px');root.style.setProperty('--fs',state.fontSize+'px');root.style.setProperty('--gap',state.density==='compact'?'10px':state.density==='spacious'?'26px':'18px');
  // A single palette source drives both the real workspace and its miniature preview.
  const contrastActive=state.paletteMode==='contrast';
  root.dataset.paletteScope=contrastActive?(state.contrastScope||'normal'):'off';root.dataset.themeMode=state.paletteMode||'neutral';
@@ -1240,6 +1309,29 @@ $('#sharedIconClose').onclick=()=>$('#sharedIconDialog').close();
 $('#workspaceIconFile').onchange=async e=>{const f=e.target.files?.[0];e.target.value="";if(f){iconDestination('workspace',$('#workspaceEditTarget').value);await prepareCrop(f)}};
 $('#workspaceIconClear').onclick=async()=>{const w=state.spaces.find(x=>x.id===$('#workspaceEditTarget').value);if(!w)return;w.iconImage='';await save();renderSwitch();renderWSPreview()};
 $$('[data-settings-tab]').forEach(btn=>btn.addEventListener('click',()=>{const key=btn.dataset.settingsTab;$$('[data-settings-tab]').forEach(b=>{b.classList.toggle('active',b===btn);b.setAttribute('aria-selected',String(b===btn))});$$('[data-pane]').forEach(p=>p.classList.toggle('active',p.dataset.pane===key));$('.settingsScroll').scrollTop=0;renderLivePreview();$('#livePreviewTitle').textContent=({appearance:'外觀與進階色彩',typography:'字體預覽',layout:'版面預覽',workspace:'工作空間預覽',data:'備份與管理'})[key]||'即時預覽'}));$('#settingsBtn').onclick=()=>{iconDestination('workspace',state.active);renderOnlineChoices(ICON_CHOICES.map(x=>x[0]));renderWSPreview();renderTheme();showSuggestions();renderSavedPalettes();renderPaletteHistory();syncContrastControls();renderLivePreview();settingsVisibility();$('#settings').show();document.body.classList.toggle('settings-drawer-open', $('#settings').open);window.dispatchEvent(new Event('live-drawer-open'))};$('#customAccent').oninput=e=>{state.customBaseColor=e.target.value.toUpperCase();state.activeColorSource='custom';state.fixedThemeId=null;paletteMainColor=state.customBaseColor;state.paletteBase=paletteMainColor;save();showSuggestions();renderTheme();if(locks.accent&&state.lockedColorValues?.accent?.toUpperCase()!==paletteMainColor.toUpperCase())toast('主要識別色已鎖定；請解除鎖定後才能與自訂色一致')};$('#activateCustomColor').onclick=()=>{paletteMainColor=state.customBaseColor;state.paletteBase=paletteMainColor;state.activeColorSource='custom';state.fixedThemeId=null;save();showSuggestions();renderTheme()};$('#suggestPalette').onclick=async()=>{paletteVariant+=1;state.paletteVariant=paletteVariant;await save();showSuggestions();renderPaletteHistory();toast('已產生新配色（第 '+paletteVariant+' 輪），請選擇一張預覽卡套用')};$('#contrastMode').onchange=async e=>{state.contrastMode=e.target.value;state.manualContrastAccent=null;await save();showSuggestions()};$('#contrastStrength').onchange=e=>{state.contrastStrength=Number(e.target.value);if(state.contrastMode==='manual'){state.contrastMode='auto';state.manualContrastAccent=null}applyCurrentGenerated();syncContrastControls()};$('#contrastCoverage').oninput=e=>{/* Deprecated V2 compatibility slider: retained hidden, no color regeneration. */};$('#contrastScope').onchange=async e=>{state.contrastScope=e.target.value;/* V10: coverage affects placement only; never regenerate any color. */await save();applySettings();renderLivePreview();syncContrastControls()};for(const id of ['paletteSaturation','paletteBrightness'])$('#'+id).oninput=e=>{state[id]=Number(e.target.value);applyCurrentGenerated();syncContrastControls()};$('#resetPaletteTweaks').onclick=()=>{state.paletteSaturation=50;state.paletteBrightness=50;applyCurrentGenerated();syncContrastControls()};$('#fontChoice').onchange=e=>{state.font=e.target.value;save();applySettings()};$('#fontSize').oninput=e=>{state.fontSize=Number(e.target.value);save();applySettings()};$('#roundness').oninput=e=>{state.radius=Number(e.target.value);save();applySettings()};$('#density').onchange=e=>{state.density=e.target.value;save();applySettings()};$('#workspaceMode').onchange=e=>{state.wsMode=e.target.value;save();renderSwitch();renderWSPreview()};$('#backgroundImage').onchange=e=>{const v=e.target.value.trim();if(v&&!safeUrl(v)){toast('背景圖片必須是 http / https 網址');return}state.bgImage=v;save();applySettings()};$('#editLayout').onchange=e=>{state.editing=e.target.checked;save();arrangeBlocks()};
+async function freshNativeRefs68(){
+ const tree=await chrome.bookmarks.getTree();
+ if(!Array.isArray(tree))throw Error('無法確認 Chrome 書籤資料');
+ const bookmarks=[],folderRows=[];
+ function walk(list,base=[]){
+  for(const n of list){
+   if(n.url){if(safeUrl(n.url))bookmarks.push({id:n.id,url:n.url});continue}
+   const titlePath=n.title?[...base,n.title]:base;
+   if(n.id!=='0'&&titlePath.length)folderRows.push({id:n.id,titlePath});
+   walk(n.children||[],titlePath);
+  }
+ }
+ walk(tree);return {bookmarks,folders:folderRows};
+}
+for(const key of ['remoteSuggestions','remoteFavicons']){
+ const control=$('#'+key+'68');
+ control?.addEventListener('change',async()=>{
+  state.privacy[key]=control.checked;
+  if(key==='remoteSuggestions'){suggestSerial++;suggestAbort?.abort();showSmartSuggestions(localSuggestions(searchInput.value.trim()))}
+  if(key==='remoteFavicons'){renderQuick();renderAll()}
+  await save();
+ });
+}
 function importStatus59(message,failed=false){
  const box=$('#importStatus59');if(box){box.textContent=message;box.style.color=failed?'#b45345':'';}
 }
@@ -1249,11 +1341,13 @@ $('#exportConfig').onclick=async()=>{
   // Use persisted state: no backup should claim to contain settings that were not committed.
   const persisted=(await chrome.storage.local.get('workspaceV2')).workspaceV2;
   if(!persisted)throw Error('找不到已儲存的工作台設定');
-  const backup={type:'bookmark-workspace-v2',backupVersion:4,exportedAt:new Date().toISOString(),settings:clone(persisted)};
+  const native=await freshNativeRefs68();
+  const refs=WorkspaceBackup59.buildPortableRefs(persisted,native.bookmarks,native.folders);
+  const backup={type:'bookmark-workspace-v2',backupVersion:5,exportedAt:new Date().toISOString(),settings:clone(persisted),...refs};
   WorkspaceBackup59.assertBackup(backup);
   const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob),a=document.createElement('a');
-  a.href=url;a.download='書籤工作台_V2.2.8.60_完整設定備份.json';a.click();
+  a.href=url;a.download='書籤工作台_V2.2.8.68_完整設定備份.json';a.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
   importStatus59('已匯出：'+backup.settings.spaces.length+' 個工作空間；外觀設定 '+(backup.settings.theme?'已包含':'未包含'));
   toast('已匯出工作台設定 JSON');
@@ -1286,53 +1380,55 @@ async function verifyPersistentRestore261(backup,expected){
 }
 $('#importConfig').onchange=async e=>{
  const file=e.target.files?.[0];e.target.value='';if(!file)return;
- let previous=null,committed=false,phase='file';
+ let phase='file',didWrite=false;
  try{
   importStatus59('正在讀取並檢查 JSON…');
   if(file.size>10*1024*1024)throw Error('備份檔超過 10MB');
-  const backup=JSON.parse(await file.text());
-  WorkspaceBackup59.assertBackup(backup);
+  const submitted=JSON.parse(await file.text());
+  WorkspaceBackup59.assertBackup(submitted);
   phase='read';
-  // Drain every outstanding save before gaining exclusive write ownership.
   await workspaceSaveQueue;
   restorationBusy261=true;
-  const record=(await chrome.storage.local.get('workspaceV2')).workspaceV2;
-  if(!record)throw Error('無法讀取現有工作台設定');
-  previous=clone(record);
-  const next=WorkspaceBackup59.mergeSettings(previous,backup);
-  const report=WorkspaceBackup59.inspectRestore(previous,next,backup);
-  if(!report.appearanceIncluded)throw Error('此備份沒有外觀 theme 資料');
-  const message='將還原 '+report.workspaces+' 個工作空間（同名覆蓋 '+report.overwritten+'、新增 '+report.newSpaces+'），並還原外觀配色。\n確認後會寫入設定，重新開啟分頁驗證。';
-  if(!confirm(message)){importStatus59('已取消匯入');return}
-  phase='prepare';
-  await chrome.storage.local.set({workspaceV2BeforeImport261:clone(previous)});
-  // Persist the exact merged target. Normalization is for display, not for data recovery.
-  const target=clone(next);
-  const journal={version:1,phase:'pending',createdAt:new Date().toISOString(),
-   expected:target,backup:clone(backup),attempts:0};
-  await chrome.storage.local.set({[RESTORE_JOURNAL261]:journal});
-  phase='commit';
-  await chrome.storage.local.set({workspaceV2:target});
-  committed=true;
-  phase='readback';
-  await verifyPersistentRestore261(backup,target);
-  await recordRestoreDiagnostic261('written','已完成儲存讀回核對；等待重新開啟新分頁驗證。',{
-   workspaces:report.workspaces,selected:report.selected,accent:target.theme?.accent,
-   backupVersion:backup.backupVersion});
-  importStatus59('資料已寫入，正在重新開啟並進行啟動驗證…\n備份工作空間：'+report.workspaces+' 個；主色：'+(target.theme?.accent||'無'));
-  // No UI rendering or normalization before persistence is committed.
-  // Browser startup verification handles the final display/reload phase.
-  restorationBusy261=false;
-  window.location.reload();
+  await WorkspaceStorage68.exclusive(async()=>{
+   const r=await chrome.storage.local.get(['workspaceV2',RESTORE_JOURNAL261]);
+   if(r[RESTORE_JOURNAL261]?.phase==='pending')throw Error('已有匯入待重新開啟分頁驗證，請先重新整理');
+   const previous=r.workspaceV2;
+   if(!previous)throw Error('無法讀取現有工作台設定');
+   const native=await freshNativeRefs68();
+   const {backup,count}=WorkspaceBackup59.prepareImport(submitted,native.bookmarks,native.folders);
+   const target=WorkspaceBackup59.mergeSettings(previous,backup);
+   const report=WorkspaceBackup59.inspectRestore(previous,target,backup);
+   if(!report.appearanceIncluded)throw Error('此備份沒有外觀 theme 資料');
+   const message='將還原 '+report.workspaces+' 個工作空間（同名覆蓋 '+report.overwritten+'、新增 '+report.newSpaces+'），並還原外觀配色。\n' +
+    '跨設定檔核對：重新連結 '+count.remapped+' 筆、無法確認 ID 的 '+count.detached+' 筆保留為獨立網址。'+
+    '無法安全對照的 '+count.skippedAnnotations+' 筆書籤註記與 '+count.skippedFolderSettings+' 筆資料夾設定將略過（保留本機設定）。\n'+
+    '匯入不會修改 Chrome 原生書籤；建議事先匯出書籤 HTML。';
+   if(!confirm(message)){importStatus59('已取消匯入');return}
+   phase='prepare';
+   const journal={version:2,phase:'pending',createdAt:new Date().toISOString(),
+    expectedHash:await fingerprintHash68(target),expectedAccent:target.theme?.accent||null,
+    expectedActive:target.active,expectedSpaces:target.spaces.length,
+    importedSpaces:report.workspaces,backupVersion:backup.backupVersion||1};
+   const updates={workspaceV2BeforeImport261:clone(previous),[RESTORE_JOURNAL261]:journal,workspaceV2:target};
+   await WorkspaceStorage68.ensureCapacity(chrome.storage.local,updates);
+   phase='commit';
+   ownWrite68=clone(target);
+   await chrome.storage.local.set(updates);
+   didWrite=true;
+   phase='readback';
+   await verifyPersistentRestore261(backup,target);
+   await recordRestoreDiagnostic261('written','已完成儲存讀回核對；等待重新開啟新分頁驗證。',{
+    workspaces:report.workspaces,selected:report.selected,accent:target.theme?.accent,
+    backupVersion:backup.backupVersion,portable:count});
+   importStatus59('資料已寫入，正在重新開啟並進行啟動驗證…');
+  });
+  if(didWrite)window.location.reload();
  }catch(error){
   console.error('[JSON 匯入階段 '+phase+']',error);
   await recordRestoreDiagnostic261('failed','失敗階段：'+phase+'；'+(error?.message||String(error)));
-  // A rendering error MUST NOT rollback a committed, verified import.
-  if(!committed&&previous&&phase==='commit'){
-   try{await chrome.storage.local.set({workspaceV2:clone(previous)})}catch(rollback){console.error('回復原設定失敗',rollback)}
-  }
-  importStatus59('JSON 匯入失敗（'+phase+'）：'+(error?.message||String(error))+'\n原始備份仍可使用。',true);
-  toast('匯入失敗：'+(error?.message||String(error)));
+  // Never blindly reapply an old snapshot when a write or readback fails.
+  importStatus59('JSON 匯入失敗（'+phase+'）：'+(error?.message||String(error))+'\n原始備份仍可使用；若資料已寫入，重新開啟後先查看診斷。',true);
+  toast('匯入未完成：'+(error?.message||String(error)));
  }finally{restorationBusy261=false}
 };$('#resetSettings').onclick=async()=>{if(!confirm('僅還原外觀、字體和版面設定？常用網站與書籤保留。'))return;for(const k of ['theme','font','fontSize','radius','density','bgImage','visible','blockOrder','editing','wsMode'])state[k]=clone(defaults[k]);paletteMainColor=defaults.theme.accent.toUpperCase();state.paletteBase=paletteMainColor;state.activeColorSource='preset';state.fixedThemeId=null;state.paletteSaturation=50;state.paletteBrightness=50;state.paletteMode='neutral';paletteVariant=0;state.paletteVariant=0;locks={};state.colorLocks={};state.lockedColorValues={};state.manualThemeOverrides={};await save();applySettings();render();renderTheme();showSuggestions();renderPaletteHistory()};
 async function importSeed(){if(!confirm('匯入內建的 3 筆範例網址？已存在的網址會跳過，不會刪除原本書籤。'))return;try{const seed=await(await fetch('seed.json')).json(),existing=new Set(items.map(x=>safeUrl(x.url))),root=nodes[0]?.children?.find(x=>x.id==='1')||nodes[0]?.children?.find(x=>!x.url);if(!root)throw Error('找不到 Chrome 書籤列');const title='我的書籤工作台｜整理匯入';let base=(await chrome.bookmarks.getChildren(root.id)).find(x=>!x.url&&x.title===title);if(!base)base=await chrome.bookmarks.create({parentId:root.id,title});let count=0;const cache=new Map();for(const x of seed){const url=safeUrl(x.url);if(!url||existing.has(url))continue;let id=base.id;for(const name of [x.category||'未分類',x.sub||'其他']){const key=id+':'+name;if(cache.has(key)){id=cache.get(key);continue}let f=(await chrome.bookmarks.getChildren(id)).find(v=>!v.url&&v.title===name);if(!f)f=await chrome.bookmarks.create({parentId:id,title:name});cache.set(key,f.id);id=f.id}await chrome.bookmarks.create({parentId:id,title:x.name||x.url,url});existing.add(url);count++}await refresh();toast('完成匯入 '+count+' 筆；重複已跳過')}catch(err){toast('匯入失敗：'+err.message)}}$('#importSeed').onclick=importSeed;$('#importSeedSettings').onclick=importSeed;
@@ -1341,7 +1437,7 @@ chrome.bookmarks.onRemoved.addListener((id)=>{
  // Update immediately; refresh additionally handles a deleted folder's descendants.
  let changed=false;
  for(const space of state.spaces){const before=space.quick.length;
-  space.quick=space.quick.filter(q=>String(q.bookmarkId||'')!==String(id));
+  space.quick=space.quick.filter(q=>q&&String(q.bookmarkId||'')!==String(id));
   if(before!==space.quick.length)changed=true;
  }
  if(state.favorites[id]){delete state.favorites[id];changed=true}
@@ -1352,49 +1448,37 @@ chrome.bookmarks.onMoved.addListener(()=>void refresh());
 chrome.bookmarks.onChanged.addListener(()=>void refresh());
 // On a *new document*, verify the previous import again using real Chrome storage.
 // Keep a bounded recovery journal so a crashed/aborted render never silently loses settings.
+async function fingerprintHash68(value){
+ const bytes=new TextEncoder().encode(WorkspaceBackup59.settingFingerprint(value));
+ const hash=await crypto.subtle.digest('SHA-256',bytes);
+ return [...new Uint8Array(hash)].map(x=>x.toString(16).padStart(2,'0')).join('');
+}
 async function verifyRestoreAtStartup261(){
- const data=await chrome.storage.local.get([RESTORE_JOURNAL261,'workspaceV2']);
- const journal=data[RESTORE_JOURNAL261];
- if(!journal||journal.phase!=='pending')return;
- try{
-  const stored=data.workspaceV2;
-  if(!stored)throw Error('啟動時找不到工作台設定');
-  WorkspaceBackup59.verifyImportedBackup(journal.backup,stored);
-  if(WorkspaceBackup59.settingFingerprint(stored)!==WorkspaceBackup59.settingFingerprint(journal.expected))
-   throw Error('啟動讀取的設定和匯入目標不一致');
-  // Confirm the actual in-memory state after startup normalization. Some optional
-  // UI-only fields are expected to normalize; core workspaces and colors may not.
-  WorkspaceBackup59.verifyImportedBackup(journal.backup,state);
-  if(state.theme?.accent?.toUpperCase()!==journal.expected.theme?.accent?.toUpperCase())
-   throw Error('畫面使用的主題色與備份不一致');
-  await chrome.storage.local.set({[RESTORE_JOURNAL261]:{version:1,phase:'verified',verifiedAt:new Date().toISOString()}});
-  await recordRestoreDiagnostic261('verified',
-   '新分頁啟動後驗證成功：'+journal.backup.settings.spaces.length+' 個工作空間，主色 '+state.theme.accent,
-   {workspaces:journal.backup.settings.spaces.length,accent:state.theme.accent});
- }catch(error){
-  console.error('[JSON 還原啟動驗證]',error);
-  if((journal.attempts||0)<1 && journal.expected){
-   try{
-    await workspaceSaveQueue;
-    restorationBusy261=true;
-    await chrome.storage.local.set({workspaceV2:clone(journal.expected),[RESTORE_JOURNAL261]:{...journal,attempts:1}});
-    state={...clone(defaults),...clone(journal.expected)};normalize();
-    locks={...(state.colorLocks||{})};paletteMainColor=state.paletteBase;
-    paletteVariant=state.paletteVariant||0;
-    paletteModeSelected=Math.max(0,PaletteEngine.MODES.findIndex(x=>x.id===state.paletteMode));
-    applySettings();applyIconPrefs();
-    await recordRestoreDiagnostic261('recovered','啟動比對不符，已重寫備份並重新載入設定。');
-    await WorkspaceBackup59.verifyImportedBackup(journal.backup,state);
-    await chrome.storage.local.set({[RESTORE_JOURNAL261]:{version:1,phase:'verified',verifiedAt:new Date().toISOString(),recovered:true}});
-   }catch(recoveryError){
-    await recordRestoreDiagnostic261('failed','啟動回復失敗：'+recoveryError.message);
-    await chrome.storage.local.set({[RESTORE_JOURNAL261]:{version:1,phase:'failed',error:recoveryError.message}});
-   }finally{restorationBusy261=false}
-  }else{
-   await recordRestoreDiagnostic261('failed','啟動驗證失敗：'+error.message);
-   await chrome.storage.local.set({[RESTORE_JOURNAL261]:{version:1,phase:'failed',error:error.message}});
+ if(!navigator.locks?.request)return;
+ await WorkspaceStorage68.exclusive(async()=>{
+  const data=await chrome.storage.local.get([RESTORE_JOURNAL261,'workspaceV2']);
+  const journal=data[RESTORE_JOURNAL261];
+  if(!journal||journal.phase!=='pending')return;
+  try{
+   const stored=data.workspaceV2;
+   if(!stored)throw Error('啟動時找不到工作台設定');
+   const expected=journal.expected;
+   const expectedHash=journal.expectedHash||(expected?await fingerprintHash68(expected):null);
+   if(!expectedHash||await fingerprintHash68(stored)!==expectedHash)throw Error('儲存設定已變更，保留目前資料，不重新覆蓋舊備份');
+   const expectedAccent=journal.expectedAccent??expected?.theme?.accent;
+   const expectedActive=journal.expectedActive??expected?.active;
+   const expectedSpaces=journal.expectedSpaces??expected?.spaces?.length;
+   if(state.theme?.accent?.toUpperCase()!==expectedAccent?.toUpperCase()||state.active!==expectedActive||state.spaces.length!==expectedSpaces)
+    throw Error('啟動畫面與已儲存的核心工作空間設定不一致');
+   await chrome.storage.local.set({[RESTORE_JOURNAL261]:{version:2,phase:'verified',verifiedAt:new Date().toISOString()}});
+   await recordRestoreDiagnostic261('verified','新分頁啟動後驗證成功；工作空間、主色及選取狀態一致。',{workspaces:state.spaces.length,accent:state.theme.accent});
+  }catch(error){
+   console.error('[JSON 還原啟動驗證]',error);
+   // Never overwrite a newer edit or destructive old journal target.
+   await recordRestoreDiagnostic261('failed','啟動驗證未通過，保留當前設定：'+error.message);
+   await chrome.storage.local.set({[RESTORE_JOURNAL261]:{version:2,phase:'failed',error:error.message}});
   }
- }
+ });
 }
 // Actual extension: load existing Chrome storage and real Chrome bookmarks without overriding palettes.
 (async()=>{

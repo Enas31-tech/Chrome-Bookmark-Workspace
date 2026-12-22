@@ -6,7 +6,7 @@
 
 **把每天的網路工作，整理成自己的空間。**
 
-`Manifest V3` · `原始碼 v2.2.8.67 公開候選` · `繁體中文` · `Chrome`
+`Manifest V3` · `原始碼 v2.2.8.68 公開候選` · `繁體中文` · `Chrome`
 
 [下載已發布的 v2.2.8.62 候選版](https://github.com/Enas31-tech/Chrome-Bookmark-Workspace/releases/download/v2.2.8.62/Chrome-Bookmark-Workspace-v2.2.8.62.zip) · [安裝指南](INSTALL.md) · [專案網站](https://enas31-tech.github.io/Chrome-Bookmark-Workspace/)
 
@@ -15,7 +15,7 @@
 </div>
 
 > [!IMPORTANT]
-> 公開原始碼候選以 v2.2.8.67 為基準，已發布的 Release ZIP 仍為 v2.2.8.62。新版在跨分頁儲存與跨設定檔還原問題完成修正及驗收前，不建議用於正式書籤。公開版保留三筆通用範例及原有圖標，不包含私人書籤或未確認授權的截圖圖示。尚未上架 Chrome 線上應用程式商店。
+> 公開原始碼候選為 v2.2.8.68，已發布的 Release ZIP 仍為 v2.2.8.62。新版修正跨分頁儲存、跨設定檔還原及不合法備份，並預設關閉外部搜尋建議與 favicon。22 項合成資料回歸及靜態驗證通過；須先在獨立 Chrome 設定檔實機驗收，暫勿用於正式書籤。公開版僅含三筆通用範例及既有圖標，尚未上架 Chrome 線上應用程式商店。
 
 ## 功能特色
 
