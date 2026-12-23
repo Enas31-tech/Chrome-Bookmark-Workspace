@@ -1,0 +1,97 @@
+'use strict';
+// Exercise the real extension in an isolated Chromium profile; no personal profile, accounts or website requests.
+const {spawn}=require('node:child_process');
+const {mkdtempSync,rmSync,realpathSync}=require('node:fs');
+const {tmpdir}=require('node:os');
+const {resolve,join}=require('node:path');
+const {createHash}=require('node:crypto');
+const assert=require('node:assert/strict');
+const ext=realpathSync(resolve('extension'));
+const id=createHash('sha256').update(ext).digest('hex').slice(0,32).replace(/./g,c=>String.fromCharCode(97+parseInt(c,16)));
+const url='chrome-extension://'+id+'/newtab.html';
+const profile=mkdtempSync(join(tmpdir(),'workspace-grid71-'));
+const browser=spawn(process.env.CHROME_BIN||'chromium',['--headless','--no-sandbox','--no-first-run','--no-default-browser-check','--disable-background-networking','--disable-component-update','--disable-sync','--disable-default-apps','--disable-dev-shm-usage','--host-resolver-rules=MAP * ~NOTFOUND','--disable-extensions-except='+ext,'--load-extension='+ext,'--user-data-dir='+profile,'--remote-debugging-pipe','about:blank'],{stdio:['ignore','ignore','pipe','pipe','pipe']});
+let seq=0,buffer='',stderr='';const pending=new Map();
+browser.stderr.on('data',b=>{stderr=(stderr+b).slice(-3000)});
+browser.stdio[4].setEncoding('utf8');
+browser.stdio[4].on('data',chunk=>{
+ buffer+=chunk.toString();let end;
+ while((end=buffer.indexOf('\0'))!==-1){
+  const raw=buffer.slice(0,end);buffer=buffer.slice(end+1);
+  if(!raw)continue;const msg=JSON.parse(raw),p=pending.get(msg.id);
+  if(!p)continue;pending.delete(msg.id);clearTimeout(p.timer);if(msg.error)p.reject(Error(JSON.stringify(msg.error)));else p.resolve(msg.result);
+ }
+});
+browser.on('error',e=>{console.error('Chromium startup failed:',e.message)});
+browser.on('exit',code=>{for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error('Chromium exited: '+code+' '+stderr))}pending.clear()});
+function command(method,params={},sessionId){
+ return new Promise((resolve,reject)=>{
+  const id=++seq,timer=setTimeout(()=>{pending.delete(id);reject(Error('CDP timeout: '+method+' '+stderr))},15000);
+  pending.set(id,{resolve,reject,timer});browser.stdio[3].write(JSON.stringify({id,method,params,...sessionId&&{sessionId}})+'\0');
+ });
+}
+async function page(){
+ const {targetId}=await command('Target.createTarget',{url:'about:blank'});
+ const {sessionId}=await command('Target.attachToTarget',{targetId,flatten:true});
+ const cmd=(method,params)=>command(method,params,sessionId);
+ await cmd('Page.enable');await cmd('Runtime.enable');await cmd('Network.enable');await cmd('Network.setBlockedURLs',{urls:['http://*','https://*']});
+ const run=async expression=>{
+  const r=await cmd('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});
+  if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);
+  return r.result.value;
+ };
+ const until=async expression=>{
+  const end=Date.now()+10000;let last;
+  while(Date.now()<end){try{if(await run(expression))return}catch(e){last=e}await new Promise(r=>setTimeout(r,80))}
+  throw Error('Condition timed out: '+expression+' '+(last?.message||''));
+ };
+ const viewport=(width,height)=>cmd('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
+ const click=async selector=>{
+  await cmd('Page.bringToFront');
+  const q=JSON.stringify(selector);
+  await until('!!document.querySelector('+q+')');
+  const r=await run('(()=>{const e=document.querySelector('+q+');e.scrollIntoView({block:"nearest"});const r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;return {x,y,hit:e.contains(document.elementFromPoint(x,y))}})()');
+  assert.ok(r.hit,'Pointer blocked: '+selector+' '+JSON.stringify(r));
+  await cmd('Input.dispatchMouseEvent',{type:'mousePressed',x:r.x,y:r.y,button:'left',clickCount:1});
+  await cmd('Input.dispatchMouseEvent',{type:'mouseReleased',x:r.x,y:r.y,button:'left',clickCount:1});
+ };
+ const open=async()=>{await click('#googleAppsButton');await until('!document.querySelector("#googleAppsPanel").hidden && !document.querySelector(".googleAppPin")?.disabled')};
+ const escape=async()=>{await cmd('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await cmd('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await until('document.querySelector("#googleAppsPanel").hidden')};
+ const search=async value=>run('(()=>{const e=document.querySelector(".googleAppsSearch");e.value='+JSON.stringify(value)+';e.dispatchEvent(new Event("input",{bubbles:true}))})()');
+ const navigate=async()=>{await cmd('Page.navigate',{url});await until('!!document.querySelector("#googleAppsButton") && location.protocol==="chrome-extension:"')};
+ await viewport(1280,800);await navigate();
+ return {run,until,viewport,open,escape,search,click,navigate,cmd};
+}
+const bounds='(()=>{const p=document.querySelector("#googleAppsPanel").getBoundingClientRect(),g=document.querySelector("#googleAppsGrid"),h=g.querySelector(".googleAppsHeading").getBoundingClientRect(),cell=g.querySelector(".googleAppTile").getBoundingClientRect();return {x:p.x,y:p.y,right:p.right,bottom:p.bottom,w:document.documentElement.clientWidth,h:document.documentElement.clientHeight,cols:getComputedStyle(g).gridTemplateColumns.split(" ").length,heading:h.width,cell:cell.width}})()';
+const count='document.querySelectorAll(".googleAppItem").length';
+const first='document.querySelector(".googleAppItem").dataset.appKey';
+const pin=id=>'[data-app-key="'+id+'"][data-control="pin"]';
+const state=id=>'document.querySelector('+JSON.stringify(pin(id))+').getAttribute("aria-pressed")';
+async function layout(p,width,height){
+ const b=await p.run(bounds);assert.equal(b.cols,3);assert.ok(b.heading>2*b.cell);assert.ok(b.x>=0&&b.y>=0&&b.right<=b.w+.5&&b.bottom<=b.h+.5,JSON.stringify(b));
+ console.log('Real Chromium layout passed:',width,height,b);
+}
+(async()=>{
+ const version=await command('Browser.getVersion');console.log(version.product);
+ const p=await page();await p.open();assert.equal(await p.run(count),32);
+ await layout(p,1280,800);
+ for(const [q,n] of [['GMAIL',1],['雲端硬碟',1],['google sheets',1],['no-such-service',0]]){await p.search(q);assert.equal(await p.run(count),n)}
+ assert.equal(await p.run('!!document.querySelector(".googleAppsEmpty")'),true);
+ await p.search('drive');await p.click(pin('drive'));await p.until(state('drive')+'==="true"');
+ await p.search('');assert.equal(await p.run(count),32);assert.equal(await p.run(first),'drive');
+ const q=await page();await q.open();assert.equal(await q.run(first),'drive');
+ await q.search('gmail');await q.click(pin('gmail'));await q.until(state('gmail')+'==="true"');
+ await p.until(first+'==="gmail"');assert.equal(await p.run(count),32);
+ await p.cmd('Page.reload');await p.until('!!document.querySelector("#googleAppsButton")&&document.querySelector("#googleAppsPanel").hidden');await p.open();
+ assert.equal(await p.run(first),'gmail');assert.equal(await p.run('document.querySelectorAll(".googleAppItem")[1].dataset.appKey'),'drive');
+ await p.click(pin('drive'));await p.until(state('drive')+'==="false"');await q.search('drive');await q.until(state('drive')+'==="false"');
+ console.log('Search, pins, reload and cross-tab state passed');
+ await p.escape();assert.equal(await p.run('document.activeElement.id'),'googleAppsButton');
+ for(const [width,height] of [[768,500],[360,640],[320,320]]){await p.viewport(width,height);await p.open();await layout(p,width,height);await p.escape()}
+ console.log('Real Chromium nine-grid acceptance passed');
+})().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{
+ try{await command('Browser.close')}catch{}
+ if(browser.exitCode===null)browser.kill();
+ // Chromium may still be closing, so let it settle before removing only our own test profile.
+ await new Promise(r=>setTimeout(r,500));try{rmSync(profile,{recursive:true,force:true,maxRetries:3})}catch{}
+});
