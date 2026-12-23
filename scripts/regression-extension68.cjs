@@ -183,7 +183,7 @@ test('production import checks capacity first and makes one protected workspace 
  const input=backup([q('q1',url1,'42'),q('q2','https://missing.example/','88')]);
  let r=await importHarness(input,1000).run();assert.equal(r.writes.length,0);assert.equal(r.reloads,0);assert.deepEqual(r.data.workspaceV2,r.current);
  r=await importHarness(input).run();assert.equal(r.writes.length,1);assert.equal(r.reloads,1);
- assert.equal(r.data.J.version,2);assert.ok(!Object.hasOwn(r.data.J,'backup'));assert.ok(!Object.hasOwn(r.data.J,'expected'));
+ assert.equal(r.data.J.version,3);assert.ok(!Object.hasOwn(r.data.J,'backup'));assert.ok(!Object.hasOwn(r.data.J,'expected'));
  assert.equal(r.data.workspaceV2.spaces[0].quick[0].bookmarkId,'51');assert.ok(!Object.hasOwn(r.data.workspaceV2.spaces[0].quick[1],'bookmarkId'));
  assert.deepEqual(r.data.workspaceV2BeforeImport261,r.current);
 });
@@ -201,3 +201,45 @@ test('malformed palette snapshots rejected, valid history and empty slots suppor
  const valid={theme,paletteBase:'#123456',name:'測試'};
  assert.doesNotThrow(()=>B.assertBackup(backup([],{paletteHistory:[valid],savedPalettes:[valid,null,null]})));
 });
+
+function reorderObjects69(value){
+ if(Array.isArray(value))return value.map(reorderObjects69);
+ if(value&&typeof value==='object')return Object.fromEntries(Object.keys(value).sort().map(k=>[k,reorderObjects69(value[k])]));
+ return value;
+}
+test('Chrome property-order changes do not invalidate restore readback',async()=>{
+ const submitted=backup([q('1',url1,'51'),q('2',url2)]);
+ const target=B.mergeSettings(base(),submitted),stored=reorderObjects69(target);
+ assert.notEqual(JSON.stringify(stored),JSON.stringify(target));
+ assert.equal(B.settingFingerprint(stored),B.settingFingerprint(target));
+ const verify=new Function('chrome','WorkspaceBackup59',block('async function verifyPersistentRestore261(', "\n$('#importConfig').onchange")+';return verifyPersistentRestore261')({storage:{local:{get:async()=>({workspaceV2:stored})}}},B);
+ await verify(submitted,target);
+ stored.spaces[0].quick[0].alias='changed';
+ await assert.rejects(verify(submitted,target),/工作空間資料不同/);
+ stored.spaces[0].quick[0].alias='';
+ stored.spaces[0].quick.reverse();
+ assert.notEqual(B.settingFingerprint(stored),B.settingFingerprint(target));
+ await assert.rejects(verify(submitted,target),/工作空間資料不同/);
+});
+test('startup journal supports canonical and legacy hashes without rewriting workspace',async()=>{
+ const target=B.mergeSettings(base(),backup([q('1',url1,'51'),q('2',url2)]));
+ const stored=reorderObjects69(target);
+ async function check(version,actual,expectedPhase){
+  const updates=[],diag=[],locks=fakeLocks(),guarded={...S,exclusive:fn=>S.exclusive(fn,locks)};
+  const journal={version,phase:'pending',expectedActive:target.active,expectedAccent:target.theme.accent,expectedSpaces:target.spaces.length};
+  const chrome={storage:{local:{get:async()=>({workspaceV2:actual,J:journal}),set:async v=>updates.push(v)}}};
+  const api=new Function('navigator','WorkspaceStorage68','WorkspaceBackup59','crypto','TextEncoder','chrome','RESTORE_JOURNAL261','state','recordRestoreDiagnostic261',
+   block('async function fingerprintHash68(', '// Actual extension:')+';return {verifyRestoreAtStartup261,fingerprintHash68};')(
+   {locks},guarded,B,webcrypto,TextEncoder,chrome,'J',actual,async(...a)=>diag.push(a));
+  journal.expectedHash=await api.fingerprintHash68(target,version===2);
+  await api.verifyRestoreAtStartup261();
+  assert.equal(diag[0][0],expectedPhase);assert.ok(updates.every(v=>!Object.hasOwn(v,'workspaceV2')));
+  assert.equal(updates[0].J.phase,expectedPhase);
+ }
+ await check(3,stored,'verified');
+ await check(2,target,'verified');
+ await check(2,stored,'failed');
+ const altered=cp(stored);altered.spaces[0].quick.reverse();
+ await check(3,altered,'failed');
+});
+

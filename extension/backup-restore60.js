@@ -1,4 +1,4 @@
-/* V2.2.8.68: validated, portable, non-destructive settings backup merge. */
+/* V2.2.8.69: validated, portable, non-destructive settings backup merge. */
 (function(global){
  'use strict';
  const copy=value=>JSON.parse(JSON.stringify(value));
@@ -132,7 +132,7 @@
    for(const [id,v] of Object.entries(s[key])){
     const local=bm.resolve(id,refs.get(id));
     if(!local){count.skippedAnnotations++;continue;}
-    if(has(mapped,local)&&JSON.stringify(mapped[local])!==JSON.stringify(v))throw Error('備份有衝突的書籤註記');
+    if(has(mapped,local)&&canonicalJSON(mapped[local])!==canonicalJSON(v))throw Error('備份有衝突的書籤註記');
     mapped[local]=v;
    }
    s[key]=mapped;
@@ -147,7 +147,7 @@
    for(const [id,v] of Object.entries(s[key])){
     const local=mapFolder(id);
     if(!local){count.skippedFolderSettings++;continue;}
-    if(has(mapped,local)&&JSON.stringify(mapped[local])!==JSON.stringify(v))throw Error('備份有衝突的資料夾設定');
+    if(has(mapped,local)&&canonicalJSON(mapped[local])!==canonicalJSON(v))throw Error('備份有衝突的資料夾設定');
     mapped[local]=v;
    }
    s[key]=mapped;
@@ -214,13 +214,18 @@
   if(!next.spaces.some(s=>s.id===next.active))next.active=next.spaces[0].id;
   return next;
  }
- function settingFingerprint(s){
+ // Chrome storage can return object properties in a different order.
+ // Sort object keys recursively, leaving array order intact.
+ const canonicalJSON=value=>JSON.stringify(value,(_key,v)=>
+  v&&typeof v==='object'&&!Array.isArray(v)
+   ?Object.fromEntries(Object.keys(v).sort().map(key=>[key,v[key]])):v);
+ function settingFingerprint(s,legacyOrder=false){
   const v={active:s.active,spaces:s.spaces,favorites:s.favorites,aliases:s.aliases};for(const key of FIELDS)if(has(s,key))v[key]=s[key];
-  return JSON.stringify(v);
+  return legacyOrder?JSON.stringify(v):canonicalJSON(v);
  }
  function inspectRestore(previous,proposed,backup){
   const imported=assertBackup(backup),changed=[];
-  for(const key of FIELDS)if(has(imported,key)&&JSON.stringify(previous[key])!==JSON.stringify(proposed[key]))changed.push(key);
+  for(const key of FIELDS)if(has(imported,key)&&canonicalJSON(previous[key])!==canonicalJSON(proposed[key]))changed.push(key);
   const replaced=imported.spaces.filter(w=>previous.spaces.some(old=>old.name.trim()===w.name.trim())).length;
   return {workspaces:imported.spaces.length,overwritten:replaced,newSpaces:imported.spaces.length-replaced,
     appearanceIncluded:has(imported,'theme'),appearanceChanged:changed.some(k=>['theme','paletteBase','customBaseColor','paletteMode','activeColorSource','fixedThemeId','contrastMode','contrastStrength','contrastScope','aceOverrides','manualThemeOverrides'].includes(k)),
@@ -237,7 +242,7 @@
    if(!result){errors.push('工作空間不存在：'+w.name);continue;}
    for(const field of Object.keys(w)){
     if(field==='id')continue; // ID may legitimately map to a local workspace ID.
-    if(JSON.stringify(result[field])!==JSON.stringify(w[field]))errors.push('工作空間資料不同：'+w.name+'.'+field);
+    if(canonicalJSON(result[field])!==canonicalJSON(w[field]))errors.push('工作空間資料不同：'+w.name+'.'+field);
    }
   }
   const wanted=imported.spaces.find(w=>w.id===imported.active);
@@ -248,15 +253,15 @@
    if(['editing','cardEditing','searchMode','font','contrastMode'].includes(field))continue;
    if(['theme','visible','iconPrefs','folderIcons','collapsedFolders','privacy'].includes(field)){
     for(const [k,v] of Object.entries(imported[field]||{}))
-     if(JSON.stringify(restored[field]?.[k])!==JSON.stringify(v))errors.push('設定不同：'+field+'.'+k);
+     if(canonicalJSON(restored[field]?.[k])!==canonicalJSON(v))errors.push('設定不同：'+field+'.'+k);
    }else if(field==='iconPrefsByArea'){
     for(const [area,params] of Object.entries(imported[field]||{}))for(const [k,v] of Object.entries(params||{}))
-     if(JSON.stringify(restored[field]?.[area]?.[k])!==JSON.stringify(v))errors.push('設定不同：'+field+'.'+area+'.'+k);
-   }else if(JSON.stringify(restored[field])!==JSON.stringify(imported[field]))errors.push('設定不同：'+field);
+     if(canonicalJSON(restored[field]?.[area]?.[k])!==canonicalJSON(v))errors.push('設定不同：'+field+'.'+area+'.'+k);
+   }else if(canonicalJSON(restored[field])!==canonicalJSON(imported[field]))errors.push('設定不同：'+field);
   }
   for(const field of ['favorites','aliases']){
    for(const [k,v] of Object.entries(imported[field]||{}))
-    if(JSON.stringify(restored[field]?.[k])!==JSON.stringify(v))errors.push('設定不同：'+field+'.'+k);
+    if(canonicalJSON(restored[field]?.[k])!==canonicalJSON(v))errors.push('設定不同：'+field+'.'+k);
   }
   if(errors.length)throw Error('備份還原比對失敗：'+errors.slice(0,4).join('、')+(errors.length>4?' 等 '+errors.length+' 項':''));
   return {spaces:imported.spaces.length, appearance:imported.theme?.accent||null, selected:wanted?.name||''};

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
-  "name": "我的書籤工作台 V2.2.8.68",
-  "version": "2.2.8.68",
+  "name": "我的書籤工作台 V2.2.8.69",
+  "version": "2.2.8.69",
   "description": "跨分頁安全儲存、可攜式 JSON 還原、隱私控制與側邊欄書籤管理。",
   "permissions": [
     "bookmarks",

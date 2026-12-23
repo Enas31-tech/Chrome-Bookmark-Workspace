@@ -9,7 +9,7 @@ function normalize(){
  state.selection=typeof state.selection==='string'?state.selection:'all';
  if(Array.isArray(state.spaces))state.spaces=state.spaces.filter(w=>w&&typeof w.id==='string'&&typeof w.name==='string'&&w.name.trim());
  state.linkOpenMode=['new','current','background'].includes(state.linkOpenMode)?state.linkOpenMode:'current';state.searchHistory=Array.isArray(state.searchHistory)?state.searchHistory.filter(x=>typeof x==='string').slice(0,20):[];state.searchMode='web';state.imageSearchHistory=Array.isArray(state.imageSearchHistory)?state.imageSearchHistory.filter(x=>typeof x==='string').slice(0,20):[];if(state.font==='rounded')state.font='sans';if(!Array.isArray(state.spaces)||!state.spaces.length)state.spaces=clone(defaults.spaces);if(!state.spaces.some(s=>s.id===state.active))state.active=state.spaces[0].id;state.spaces.forEach(s=>{s.groups=Array.isArray(s.groups)?s.groups:[];s.quick=Array.isArray(s.quick)?s.quick.filter(q=>q&&typeof q.id==='string'&&safeUrl(q.url)):[];if(!s.groups.length)s.groups=[{id:uid(),name:'一般',subs:[]}]});state.theme={...defaults.theme,...(state.theme||{})};state.visible={...defaults.visible,...(state.visible||{})};state.blockOrder=(Array.isArray(state.blockOrder)?state.blockOrder:defaults.blockOrder).filter(x=>x!=='bookmark');state.favorites=state.favorites||{};state.folderIcons=state.folderIcons||{};state.collapsedFolders=state.collapsedFolders||{};state.aliases=state.aliases||{};state.cardOrder=state.cardOrder||{};state.iconPrefs={...defaults.iconPrefs,...(state.iconPrefs||{})};if(!state.iconPrefsByArea){state.iconPrefsByArea={quick:{...state.iconPrefs},all:{...state.iconPrefs}}}for(const scope of ['quick','all']){state.iconPrefsByArea[scope]={...defaults.iconPrefs,...(state.iconPrefsByArea[scope]||{})}}state.dockSize=Math.max(36,Math.min(80,Number(state.dockSize)||48));state.cardEditing=false;state.spaces.forEach(w=>{w.iconImage=w.iconImage||'';w.description=w.description||''});state.activeIconTarget=state.activeIconTarget||'workspace';state.paletteVariant=Number.isSafeInteger(state.paletteVariant)?Math.max(0,state.paletteVariant):0;state.contrastMode=({offset:'vintage',triad:'lightness'}[state.contrastMode]||state.contrastMode);state.contrastMode=['auto','direct','split','vintage','lightness','manual'].includes(state.contrastMode)?state.contrastMode:'auto';state.manualContrastAccent=/^#[0-9a-f]{6}$/i.test(state.manualContrastAccent||'')?state.manualContrastAccent.toUpperCase():null;state.contrastCoverage=Math.max(5,Math.min(30,Number(state.contrastCoverage)||15));state.paletteBase=/^#[0-9a-f]{6}$/i.test(state.paletteBase||"")?state.paletteBase.toUpperCase():(state.theme.accent||defaults.theme.accent).toUpperCase();state.paletteHistory=Array.isArray(state.paletteHistory)?state.paletteHistory.filter(x=>x&&x.theme&&/^#[0-9a-f]{6}$/i.test(x.paletteBase||"")).slice(0,5):[];state.contrastStrength=Math.max(10,Math.min(75,Number(state.contrastStrength)||40));state.customBaseColor=/^#[0-9a-f]{6}$/i.test(state.customBaseColor||'')?state.customBaseColor.toUpperCase():state.paletteBase;state.activeColorSource=state.activeColorSource==='custom'?'custom':'preset';state.paletteSaturation=Number.isFinite(Number(state.paletteSaturation))?Math.max(0,Math.min(100,Number(state.paletteSaturation))):50;state.paletteBrightness=Number.isFinite(Number(state.paletteBrightness))?Math.max(0,Math.min(100,Number(state.paletteBrightness))):50;state.contrastScope=['low','normal','high'].includes(state.contrastScope)?state.contrastScope:'normal';state.lockedColorValues=state.lockedColorValues&&typeof state.lockedColorValues==='object'?state.lockedColorValues:{};for(const key of Object.keys(state.colorLocks||{})){if(state.colorLocks[key]&&!/^#[0-9a-f]{6}$/i.test(state.lockedColorValues[key]||''))state.lockedColorValues[key]=state.theme[key];}state.fixedThemeId=typeof state.fixedThemeId==='string'?state.fixedThemeId:null;state.savedPalettes=Array.isArray(state.savedPalettes)?state.savedPalettes.slice(0,3):[];while(state.savedPalettes.length<3)state.savedPalettes.push(null)}
-// V2.2.8.68: scope saves to user changes and coordinate across same-origin new tabs.
+// V2.2.8.69: scope saves to user changes and coordinate across same-origin new tabs.
 let workspaceSaveQueue=Promise.resolve();
 let restorationBusy261=false,storageReady68=false,externalChanges68=false,storageFailure68=false;
 let localBaseline68=null,storedBaseline68,ownWrite68;
@@ -1347,7 +1347,7 @@ $('#exportConfig').onclick=async()=>{
   WorkspaceBackup59.assertBackup(backup);
   const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob),a=document.createElement('a');
-  a.href=url;a.download='書籤工作台_V2.2.8.68_完整設定備份.json';a.click();
+  a.href=url;a.download='書籤工作台_V2.2.8.69_完整設定備份.json';a.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
   importStatus59('已匯出：'+backup.settings.spaces.length+' 個工作空間；外觀設定 '+(backup.settings.theme?'已包含':'未包含'));
   toast('已匯出工作台設定 JSON');
@@ -1405,7 +1405,7 @@ $('#importConfig').onchange=async e=>{
     '匯入不會修改 Chrome 原生書籤；建議事先匯出書籤 HTML。';
    if(!confirm(message)){importStatus59('已取消匯入');return}
    phase='prepare';
-   const journal={version:2,phase:'pending',createdAt:new Date().toISOString(),
+   const journal={version:3,phase:'pending',createdAt:new Date().toISOString(),
     expectedHash:await fingerprintHash68(target),expectedAccent:target.theme?.accent||null,
     expectedActive:target.active,expectedSpaces:target.spaces.length,
     importedSpaces:report.workspaces,backupVersion:backup.backupVersion||1};
@@ -1448,8 +1448,8 @@ chrome.bookmarks.onMoved.addListener(()=>void refresh());
 chrome.bookmarks.onChanged.addListener(()=>void refresh());
 // On a *new document*, verify the previous import again using real Chrome storage.
 // Keep a bounded recovery journal so a crashed/aborted render never silently loses settings.
-async function fingerprintHash68(value){
- const bytes=new TextEncoder().encode(WorkspaceBackup59.settingFingerprint(value));
+async function fingerprintHash68(value,legacyOrder=false){
+ const bytes=new TextEncoder().encode(WorkspaceBackup59.settingFingerprint(value,legacyOrder));
  const hash=await crypto.subtle.digest('SHA-256',bytes);
  return [...new Uint8Array(hash)].map(x=>x.toString(16).padStart(2,'0')).join('');
 }
@@ -1464,19 +1464,21 @@ async function verifyRestoreAtStartup261(){
    if(!stored)throw Error('啟動時找不到工作台設定');
    const expected=journal.expected;
    const expectedHash=journal.expectedHash||(expected?await fingerprintHash68(expected):null);
-   if(!expectedHash||await fingerprintHash68(stored)!==expectedHash)throw Error('儲存設定已變更，保留目前資料，不重新覆蓋舊備份');
+   const legacyOrder=journal.version===2&&!!journal.expectedHash;
+   if(!expectedHash||await fingerprintHash68(stored,legacyOrder)!==expectedHash)
+    throw Error(legacyOrder?'舊版還原紀錄無法核對，保留目前資料；請確認後重新匯入原始備份':'儲存設定已變更，保留目前資料，不重新覆蓋舊備份');
    const expectedAccent=journal.expectedAccent??expected?.theme?.accent;
    const expectedActive=journal.expectedActive??expected?.active;
    const expectedSpaces=journal.expectedSpaces??expected?.spaces?.length;
    if(state.theme?.accent?.toUpperCase()!==expectedAccent?.toUpperCase()||state.active!==expectedActive||state.spaces.length!==expectedSpaces)
     throw Error('啟動畫面與已儲存的核心工作空間設定不一致');
-   await chrome.storage.local.set({[RESTORE_JOURNAL261]:{version:2,phase:'verified',verifiedAt:new Date().toISOString()}});
+   await chrome.storage.local.set({[RESTORE_JOURNAL261]:{version:3,phase:'verified',verifiedAt:new Date().toISOString()}});
    await recordRestoreDiagnostic261('verified','新分頁啟動後驗證成功；工作空間、主色及選取狀態一致。',{workspaces:state.spaces.length,accent:state.theme.accent});
   }catch(error){
    console.error('[JSON 還原啟動驗證]',error);
    // Never overwrite a newer edit or destructive old journal target.
    await recordRestoreDiagnostic261('failed','啟動驗證未通過，保留當前設定：'+error.message);
-   await chrome.storage.local.set({[RESTORE_JOURNAL261]:{version:2,phase:'failed',error:error.message}});
+   await chrome.storage.local.set({[RESTORE_JOURNAL261]:{version:3,phase:'failed',error:error.message}});
   }
  });
 }

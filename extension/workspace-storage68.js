@@ -1,4 +1,4 @@
-/* V2.2.8.68: cross-tab storage coordination and quota preflight. */
+/* V2.2.8.69: cross-tab storage coordination and quota preflight. */
 (function(global){
  'use strict';
  const LOCK='bookmark-workspace-v2-storage';
