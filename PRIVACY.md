@@ -1,7 +1,9 @@
-# 隱私說明（發布候選版）
+# 隱私說明（v2.2.8.70 公開候選）
 
-擴充功能使用 Chrome bookmarks、storage、tabs 權限，並覆寫新分頁；可讀寫原生書籤、保存設定及開啟分頁。程式包含 chrome.storage.local 儲存與 JSON 備份功能。匯出的備份可能含私人工作空間與網址，勿公開。
+擴充功能使用 Chrome bookmarks、storage 權限，並覆寫新分頁；可讀寫原生書籤、保存設定及開啟分頁。已移除 tabs 權限。設定保存於 chrome.storage.local；JSON v5 備份可能含私人工作空間、網址、原生書籤 URL 索引與資料夾名稱，勿公開。匯出匯入前設定備份只讀取本機保存的設定，不會上傳，也不會補入現有原生書籤資料。
 
-外部服務：Iconify 圖標搜尋（api.iconify.design）、Google 搜尋建議（suggestqueries.google.com）、Google favicon（www.google.com/s2/favicons）、Google Lens（lens.google.com）、使用者選擇的搜尋與捷徑網站。相關查詢、網域或選擇的圖片可能傳送至服務提供者，適用其隱私條款。不要提交敏感圖片或機密查詢。
+設定 → 資料管理提供兩個獨立隱私開關，預設均關閉：
+- 外部搜尋建議（Google Suggest）啟用後會傳送輸入的查詢。
+- 外部網站圖標（Google favicon）啟用後會傳送網站網域；關閉時採用本機文字圖示及已有的自訂圖標。
 
-本次只做靜態初查，未完成網路流量與所有儲存行為的完整稽核，不宣稱完全離線、零資料傳輸或無追蹤。公開候選版已用三筆通用範例替換原始 99 筆書籤。
+使用者主動選擇的 Iconify 圖標搜尋、Google Lens、搜尋引擎、網站捷徑、外部背景圖仍可能連線至外部服務。不要提交敏感圖片或機密查詢。未完成 Chrome 實機網路流量稽核，不宣稱完全離線、零資料傳輸或無追蹤。公開版僅含三筆通用範例。

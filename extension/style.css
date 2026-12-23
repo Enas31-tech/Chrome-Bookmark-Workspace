@@ -1437,3 +1437,9 @@ body.sidebar-folder-dragging #navigation .folderDropTarget{cursor:grabbing}
 #navigation .sidebar-drop-inside>.navitem{outline:2px dashed var(--accent);outline-offset:-3px;background:var(--soft)}
 #navigation .folderDropTarget.dragging{opacity:.35}
 .sidebarFolderGhost{position:fixed!important;pointer-events:none!important;z-index:5100!important;height:auto;opacity:.87;background:var(--card);border:1px solid var(--accent);border-radius:10px;box-shadow:0 12px 34px #0003;transform:rotate(-1.3deg)}
+
+
+/* V2.2.8.70: storage conflicts and quota failures must remain visible. */
+.storageNotice68 {display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;margin:0 0 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font-size:.92rem}
+.storageNotice68 span {flex:1 1 240px;overflow-wrap:anywhere}
+.storageNotice68 button {min-height:36px;cursor:pointer}
