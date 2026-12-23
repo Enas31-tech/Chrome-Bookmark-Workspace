@@ -164,14 +164,14 @@ test('production save() integrates shared locks, raw baselines and quota',async(
  b.state.theme.accent='red';await assert.rejects(b.save(),/其他分頁/);
  assert.equal(persisted.theme.accent,'green');assert.ok(notices.length);
 });
-function importHarness(fileBackup,quota=10485760){
- const current=base();let data={workspaceV2:cp(current)},reloads=0,confirmations=[],statuses=[],writes=[];
+function importHarness(fileBackup,quota=10485760,{consent=true,pending=false}={}){
+ const current=base();let data={workspaceV2:cp(current),...(pending?{J:{phase:"pending"}}:{})},reloads=0,confirmations=[],statuses=[],writes=[];
  const area={QUOTA_BYTES:quota,get:async()=>cp(data),getBytesInUse:async keys=>keys===null?S.estimate(data):S.estimate(Object.fromEntries(keys.filter(k=>Object.hasOwn(data,k)).map(k=>[k,data[k]]))),set:async v=>{writes.push(cp(v));data={...data,...cp(v)}}};
  const input={};const chrome={storage:{local:area}};
  const make=new Function('$','WorkspaceBackup59','WorkspaceStorage68','chrome','clone','workspaceSaveQueue','freshNativeRefs68','confirm','importStatus59','fingerprintHash68','verifyPersistentRestore261','recordRestoreDiagnostic261','window','toast',
   'let restorationBusy261=false,ownWrite68;const RESTORE_JOURNAL261="J";'+block("$('#importConfig').onchange=async e=>{","$('#resetSettings').onclick")+';return $("#importConfig").onchange');
  const guarded={...S,exclusive:fn=>S.exclusive(fn,fakeLocks())};
- const handler=make(()=>input,B,guarded,chrome,cp,Promise.resolve(),async()=>({bookmarks:[{id:'51',url:url1}],folders:[]}),msg=>{confirmations.push(msg);return true},(msg,b)=>statuses.push([msg,b]),async value=>String(B.settingFingerprint(value).length),async (backup,target)=>{B.verifyImportedBackup(backup,data.workspaceV2);assert.deepEqual(data.workspaceV2,target)},async()=>{}, {location:{reload(){reloads++}}},()=>{});
+ const handler=make(()=>input,B,guarded,chrome,cp,Promise.resolve(),async()=>({bookmarks:[{id:'51',url:url1}],folders:[]}),msg=>{confirmations.push(msg);return consent},(msg,b)=>statuses.push([msg,b]),async value=>String(B.settingFingerprint(value).length),async (backup,target)=>{B.verifyImportedBackup(backup,data.workspaceV2);assert.deepEqual(data.workspaceV2,target)},async()=>{}, {location:{reload(){reloads++}}},()=>{});
  const inputFile={target:{files:[{size:JSON.stringify(fileBackup).length,text:async()=>JSON.stringify(fileBackup)}],value:'file.json'}};
  return {run:async()=>{await handler(inputFile);return {data,writes,reloads,confirmations,statuses,current}}};
 }
@@ -241,5 +241,53 @@ test('startup journal supports canonical and legacy hashes without rewriting wor
  await check(2,stored,'failed');
  const altered=cp(stored);altered.spaces[0].quick.reverse();
  await check(3,altered,'failed');
+});
+
+
+function deletion70({pending=false,failSave=false,failCreate=false}={}){
+ const state=base();state.spaces[0].quick=[q('q1',url1,'8')];
+ const native=new Map([['8',{id:'8',parentId:'1',index:0,title:'測試',url:url1}]]);
+ const el=new Map(),notes=[];let creates=0;
+ const $=s=>{if(!el.has(s))el.set(s,{hidden:true});return el.get(s)};
+ const chrome={storage:{local:{get:async()=>pending?{J:{phase:'pending'}}:{}}},bookmarks:{remove:async id=>native.delete(id),create:async value=>{creates++;if(failCreate&&creates===1)throw Error('parent unavailable');const row={...value,id:'9'};native.set(row.id,row);return row}}};
+ const api=new Function('$','chrome','state','clone','confirm','toast','save','refresh','setTimeout','clearTimeout','RESTORE_JOURNAL261',block('let pendingDelete=null','function simple(')+';return {removeBookmark,restoreDeletedBookmark}')(
+ $,chrome,state,cp,()=>true,msg=>notes.push(msg),async()=>{if(failSave)throw Error('forced save rejection')},async()=>{},()=>1,()=>{},'J');
+ return {api,state,native,notes,$,creates:()=>creates};
+}
+test('pending restore prevents native deletion before it starts',async()=>{
+ const h=deletion70({pending:true});await h.api.removeBookmark(h.native.get('8'));
+ assert.equal(h.native.has('8'),true);assert.equal(h.$('#undoDelete').hidden,true);assert.match(h.notes[0],/未刪除.*正在驗證還原/);
+});
+test('native deletion and undo stay accurate when metadata save fails',async()=>{
+ const h=deletion70({failSave:true});await h.api.removeBookmark(h.native.get('8'));
+ assert.equal(h.native.has('8'),false);assert.equal(h.$('#undoDelete').hidden,false);assert.match(h.notes[0],/已刪除.*未能儲存/);
+ await h.api.restoreDeletedBookmark();assert.equal(h.native.get('9').url,url1);assert.equal(h.$('#undoDelete').hidden,true);assert.match(h.notes[1],/已復原.*未能儲存/);
+ await h.api.restoreDeletedBookmark();assert.equal(h.creates(),1);
+});
+test('native undo can retry after native create fails, preserving shortcut metadata',async()=>{
+ const h=deletion70({failCreate:true});await h.api.removeBookmark(h.native.get('8'));
+ await h.api.restoreDeletedBookmark();assert.equal(h.$('#undoDelete').hidden,false);
+ await h.api.restoreDeletedBookmark();assert.equal(h.$('#undoDelete').hidden,true);
+ assert.equal(h.state.spaces[0].quick[0].bookmarkId,'9');assert.equal(h.state.favorites['9'],true);
+ assert.equal(h.state.aliases['9'],'本機');assert.match(h.notes.at(-1),/已復原 Chrome 書籤/);
+});
+test('recovery export validates a v5 snapshot without guessing native references or writing data',async()=>{
+ const state=base();state.spaces[0].quick=[q('q1',url1,'8')];
+ let snapshot;const key='workspaceV2BeforeImport261';
+ const chrome={storage:{local:{get:async k=>{assert.equal(k,key);return {[key]:snapshot}}}}};
+ const read=new Function('chrome','WorkspaceBackup59','clone',block('const PRE_IMPORT_BACKUP70=', 'async function refreshRecoveryExport70(')+';return preImportBackup70;')(chrome,B,cp);
+ assert.equal(await read(),null);
+ snapshot={spaces:[]};await assert.rejects(read(),/工作空間/);
+ snapshot=state;const backup=await read();
+ assert.equal(backup.backupVersion,5);assert.equal(Object.hasOwn(backup,'bookmarkRefs'),false);assert.equal(Object.hasOwn(backup,'folderRefs'),false);
+ const moved=B.prepareImport(backup,[{id:'8',url:url2},{id:'9',url:url1}],[]);
+ assert.equal(moved.backup.settings.spaces[0].quick[0].bookmarkId,'9');
+ assert.equal(moved.backup.settings.aliases['9'],'本機');assert.equal(snapshot.spaces[0].quick[0].bookmarkId,'8');
+});
+test('downloaded recovery backup reuses import consent and pending-journal protection',async()=>{
+ const file=backup([q('q1',url1,'8')]);let h=await importHarness(file,undefined,{consent:false}).run();
+ assert.equal(h.confirmations.length,1);assert.equal(h.writes.length,0);assert.equal(h.reloads,0);
+ h=await importHarness(file,undefined,{pending:true}).run();
+ assert.equal(h.confirmations.length,0);assert.equal(h.writes.length,0);assert.equal(h.reloads,0);
 });
 

@@ -9,7 +9,7 @@ function normalize(){
  state.selection=typeof state.selection==='string'?state.selection:'all';
  if(Array.isArray(state.spaces))state.spaces=state.spaces.filter(w=>w&&typeof w.id==='string'&&typeof w.name==='string'&&w.name.trim());
  state.linkOpenMode=['new','current','background'].includes(state.linkOpenMode)?state.linkOpenMode:'current';state.searchHistory=Array.isArray(state.searchHistory)?state.searchHistory.filter(x=>typeof x==='string').slice(0,20):[];state.searchMode='web';state.imageSearchHistory=Array.isArray(state.imageSearchHistory)?state.imageSearchHistory.filter(x=>typeof x==='string').slice(0,20):[];if(state.font==='rounded')state.font='sans';if(!Array.isArray(state.spaces)||!state.spaces.length)state.spaces=clone(defaults.spaces);if(!state.spaces.some(s=>s.id===state.active))state.active=state.spaces[0].id;state.spaces.forEach(s=>{s.groups=Array.isArray(s.groups)?s.groups:[];s.quick=Array.isArray(s.quick)?s.quick.filter(q=>q&&typeof q.id==='string'&&safeUrl(q.url)):[];if(!s.groups.length)s.groups=[{id:uid(),name:'一般',subs:[]}]});state.theme={...defaults.theme,...(state.theme||{})};state.visible={...defaults.visible,...(state.visible||{})};state.blockOrder=(Array.isArray(state.blockOrder)?state.blockOrder:defaults.blockOrder).filter(x=>x!=='bookmark');state.favorites=state.favorites||{};state.folderIcons=state.folderIcons||{};state.collapsedFolders=state.collapsedFolders||{};state.aliases=state.aliases||{};state.cardOrder=state.cardOrder||{};state.iconPrefs={...defaults.iconPrefs,...(state.iconPrefs||{})};if(!state.iconPrefsByArea){state.iconPrefsByArea={quick:{...state.iconPrefs},all:{...state.iconPrefs}}}for(const scope of ['quick','all']){state.iconPrefsByArea[scope]={...defaults.iconPrefs,...(state.iconPrefsByArea[scope]||{})}}state.dockSize=Math.max(36,Math.min(80,Number(state.dockSize)||48));state.cardEditing=false;state.spaces.forEach(w=>{w.iconImage=w.iconImage||'';w.description=w.description||''});state.activeIconTarget=state.activeIconTarget||'workspace';state.paletteVariant=Number.isSafeInteger(state.paletteVariant)?Math.max(0,state.paletteVariant):0;state.contrastMode=({offset:'vintage',triad:'lightness'}[state.contrastMode]||state.contrastMode);state.contrastMode=['auto','direct','split','vintage','lightness','manual'].includes(state.contrastMode)?state.contrastMode:'auto';state.manualContrastAccent=/^#[0-9a-f]{6}$/i.test(state.manualContrastAccent||'')?state.manualContrastAccent.toUpperCase():null;state.contrastCoverage=Math.max(5,Math.min(30,Number(state.contrastCoverage)||15));state.paletteBase=/^#[0-9a-f]{6}$/i.test(state.paletteBase||"")?state.paletteBase.toUpperCase():(state.theme.accent||defaults.theme.accent).toUpperCase();state.paletteHistory=Array.isArray(state.paletteHistory)?state.paletteHistory.filter(x=>x&&x.theme&&/^#[0-9a-f]{6}$/i.test(x.paletteBase||"")).slice(0,5):[];state.contrastStrength=Math.max(10,Math.min(75,Number(state.contrastStrength)||40));state.customBaseColor=/^#[0-9a-f]{6}$/i.test(state.customBaseColor||'')?state.customBaseColor.toUpperCase():state.paletteBase;state.activeColorSource=state.activeColorSource==='custom'?'custom':'preset';state.paletteSaturation=Number.isFinite(Number(state.paletteSaturation))?Math.max(0,Math.min(100,Number(state.paletteSaturation))):50;state.paletteBrightness=Number.isFinite(Number(state.paletteBrightness))?Math.max(0,Math.min(100,Number(state.paletteBrightness))):50;state.contrastScope=['low','normal','high'].includes(state.contrastScope)?state.contrastScope:'normal';state.lockedColorValues=state.lockedColorValues&&typeof state.lockedColorValues==='object'?state.lockedColorValues:{};for(const key of Object.keys(state.colorLocks||{})){if(state.colorLocks[key]&&!/^#[0-9a-f]{6}$/i.test(state.lockedColorValues[key]||''))state.lockedColorValues[key]=state.theme[key];}state.fixedThemeId=typeof state.fixedThemeId==='string'?state.fixedThemeId:null;state.savedPalettes=Array.isArray(state.savedPalettes)?state.savedPalettes.slice(0,3):[];while(state.savedPalettes.length<3)state.savedPalettes.push(null)}
-// V2.2.8.69: scope saves to user changes and coordinate across same-origin new tabs.
+// V2.2.8.70: scope saves to user changes and coordinate across same-origin new tabs.
 let workspaceSaveQueue=Promise.resolve();
 let restorationBusy261=false,storageReady68=false,externalChanges68=false,storageFailure68=false;
 let localBaseline68=null,storedBaseline68,ownWrite68;
@@ -734,11 +734,54 @@ function arrangeBlocks(){const main=$('.main'),sec=$('#sections');$('#bookmarkSe
 function render(){renderNav();renderSwitch();renderQuick();renderAll();arrangeBlocks();updateWorkspaceHeader();wsInlineRender()} 
 function updateWorkspaceHeader(){const w=current();const t=document.querySelector('header h1'),sub=document.querySelector('header .subtitle');if(t)t.textContent=w.name;if(sub){sub.textContent=w.description||'';sub.hidden=!w.description}}
 function openEdit(site){editSite=site||null;$('#editTitle').textContent=site?'編輯 Chrome 書籤':'新增 Chrome 書籤';const f=$('#editForm');f.elements.title.value=site?.title||'';f.elements.url.value=site?.url||'';const sel=f.elements.parent;sel.replaceChildren();for(const item of folders){const o=new Option('　'.repeat(Math.min(item.depth,5))+item.title,item.id);sel.add(o)}if(!sel.length)sel.add(new Option('書籤列','1'));sel.value=site?.parentId||'1';$('#formError').textContent='';$('#editor').showModal()}
-let pendingDelete=null,deleteTimer=null;
+let pendingDelete=null,deleteTimer=null,nativeBookmarkBusy70=false;
 function hideDeleteUndo(){clearTimeout(deleteTimer);pendingDelete=null;$('#undoDelete').hidden=true}
-async function restoreDeletedBookmark(){if(!pendingDelete)return;const backup=pendingDelete;hideDeleteUndo();try{const restored=await chrome.bookmarks.create({parentId:backup.site.parentId,index:backup.site.index,title:backup.site.title,url:backup.site.url});if(backup.favorite)state.favorites[restored.id]=true;for(const entry of backup.quick){const ws=state.spaces.find(w=>w.id===entry.spaceId);if(ws)ws.quick.push({...entry.ref,bookmarkId:restored.id,url:restored.url})}await save();await refresh();toast('已復原書籤')}catch(err){toast('復原失敗：'+err.message)}}
+async function restoreDeletedBookmark(){
+ if(!pendingDelete||nativeBookmarkBusy70)return;
+ const backup=pendingDelete;
+ nativeBookmarkBusy70=true;clearTimeout(deleteTimer);
+ $('#undoDeleteButton').disabled=true;$('#undoDeleteClose').disabled=true;
+ let restored;
+ try{restored=await chrome.bookmarks.create({parentId:backup.site.parentId,index:backup.site.index,title:backup.site.title,url:backup.site.url})}
+ catch(err){toast('Chrome 書籤尚未復原，可再次嘗試：'+err.message);return}
+ finally{nativeBookmarkBusy70=false;$('#undoDeleteButton').disabled=false;$('#undoDeleteClose').disabled=false}
+ // Native restore succeeded: never retry create after a metadata error.
+ hideDeleteUndo();
+ if(backup.favorite)state.favorites[restored.id]=true;
+ if(backup.alias!==undefined)state.aliases[restored.id]=backup.alias;
+ for(const entry of backup.quick){
+  const ws=state.spaces.find(w=>w.id===entry.spaceId);
+  if(ws){
+   const ref={...entry.ref,bookmarkId:restored.id,url:restored.url};
+   const i=ws.quick.findIndex(q=>q.id===ref.id);
+   if(i<0)ws.quick.push(ref);else if(ws.quick[i].bookmarkId===backup.site.id)ws.quick[i]=ref;
+  }
+ }
+ try{await save();toast('已復原 Chrome 書籤')}
+ catch(err){toast('已復原 Chrome 書籤，但工作台設定未能儲存：'+err.message)}
+ await refresh();
+}
 $('#undoDeleteButton').onclick=restoreDeletedBookmark;$('#undoDeleteClose').onclick=hideDeleteUndo;
-async function removeBookmark(site){if(!confirm('要刪除 Chrome 書籤「'+site.title+'」嗎？刪除後可於 8 秒內復原。'))return;try{const backup={site:clone(site),favorite:!!state.favorites[site.id],quick:state.spaces.flatMap(w=>w.quick.filter(q=>q.bookmarkId===site.id).map(ref=>({spaceId:w.id,ref:clone(ref)})))};await chrome.bookmarks.remove(site.id);delete state.favorites[site.id];for(const w of state.spaces)w.quick=w.quick.filter(x=>x.bookmarkId!==site.id);await save();await refresh();hideDeleteUndo();pendingDelete=backup;$('#undoDeleteText').textContent='已刪除「'+site.title+'」';$('#undoDelete').hidden=false;deleteTimer=setTimeout(hideDeleteUndo,8000)}catch(e){toast(e.message)}}
+async function removeBookmark(site){
+ if(nativeBookmarkBusy70||!confirm('要刪除 Chrome 書籤「'+site.title+'」嗎？刪除後可於 8 秒內復原。'))return;
+ const backup={site:clone(site),favorite:!!state.favorites[site.id],alias:state.aliases?.[site.id],quick:state.spaces.flatMap(w=>w.quick.filter(q=>q.bookmarkId===site.id).map(ref=>({spaceId:w.id,ref:clone(ref)})))};
+ nativeBookmarkBusy70=true;
+ try{
+  const r=await chrome.storage.local.get(RESTORE_JOURNAL261);
+  if(r[RESTORE_JOURNAL261]?.phase==='pending')throw Error('正在驗證還原，請重新整理後再刪除');
+  await chrome.bookmarks.remove(site.id);
+ }catch(err){toast('未刪除 Chrome 書籤：'+err.message);return}
+ finally{nativeBookmarkBusy70=false}
+ // Arm Undo before settings persistence or redraw: the native delete already happened.
+ hideDeleteUndo();pendingDelete=backup;
+ $('#undoDeleteText').textContent='已刪除「'+site.title+'」';$('#undoDelete').hidden=false;
+ deleteTimer=setTimeout(hideDeleteUndo,8000);
+ delete state.favorites[site.id];
+ for(const w of state.spaces)w.quick=w.quick.filter(x=>x.bookmarkId!==site.id);
+ try{await save()}
+ catch(err){toast('Chrome 書籤已刪除，但工作台設定未能儲存：'+err.message)}
+ await refresh();
+}
 function simple(action,entity=null){simpleAction={action,entity};const f=$('#simpleForm'),name=f.elements.name,parent=f.elements.parent;$('#simpleParentWrap').hidden=true;$('#simpleNameWrap').hidden=false;$('#simpleHint').textContent='';name.value='';$('#simpleTitle').textContent=({createFolder:'新增 Chrome 資料夾',renameFolder:'重新命名 Chrome 分類',moveFolder:'移動 Chrome 資料夾',createGroup:'新增常用分類',renameGroup:'編輯常用分類',createSub:'新增子分類',renameSub:'編輯子分類',newWS:'新增工作空間',editWS:'管理工作空間',quickGroup:'移動常用網站分類',aliasQuick:'自訂卡片名稱',addQuick:'加入常用網站'})[action]||'編輯';
 if(['renameFolder','renameGroup'].includes(action))name.value=entity.title||entity.name;if(action==='renameSub')name.value=entity.s.name;if(action==='aliasQuick')name.value=entity.alias||'';if(action==='editWS')name.value=entity.name;
 if(['createFolder','moveFolder','quickGroup','addQuick'].includes(action)){const opts=action==='createFolder'||action==='moveFolder'?[{id:bookmarkBarRoot(),name:'書籤列'},...folders.filter(x=>x.id!==bookmarkBarRoot()).map(x=>({id:x.id,name:x.path}))]:current().groups.map(x=>({id:x.id,name:x.name}));parent.replaceChildren(...opts.map(x=>new Option(x.name,x.id)));$('#simpleParentWrap').hidden=false;if(action==='moveFolder'||action==='quickGroup'||action==='addQuick')$('#simpleNameWrap').hidden=true;if(action==='createFolder')parent.value=entity?.id||'1';if(action==='quickGroup')parent.value=entity.group||current().groups[0].id}
@@ -1335,6 +1378,41 @@ for(const key of ['remoteSuggestions','remoteFavicons']){
 function importStatus59(message,failed=false){
  const box=$('#importStatus59');if(box){box.textContent=message;box.style.color=failed?'#b45345':'';}
 }
+const PRE_IMPORT_BACKUP70='workspaceV2BeforeImport261';
+async function preImportBackup70(){
+ const stored=(await chrome.storage.local.get(PRE_IMPORT_BACKUP70))[PRE_IMPORT_BACKUP70];
+ if(!stored)return null;
+ // Do not join old native IDs to today's Chrome tree; known shortcut URLs suffice for safe remapping.
+ const backup={type:'bookmark-workspace-v2',backupVersion:5,exportedAt:new Date().toISOString(),settings:clone(stored)};
+ WorkspaceBackup59.assertBackup(backup);
+ if(!backup.settings.theme)throw Error('匯入前備份沒有外觀配色，不能使用目前還原流程');
+ return backup;
+}
+async function refreshRecoveryExport70(){
+ const status=$('#recoveryStatus70'),button=$('#exportRecovery70');button.disabled=true;
+ try{
+  const backup=await preImportBackup70();
+  status.textContent=backup?'有可匯出的匯入前設定備份。':'尚無匯入前設定備份。';
+  button.disabled=!backup;
+ }catch(err){status.textContent='匯入前備份無法匯出：'+err.message}
+}
+function downloadBackup70(backup,filename){
+ const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
+ const url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download=filename;a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+$('#exportRecovery70').onclick=async()=>{
+ try{
+  const backup=await preImportBackup70();
+  if(!backup)throw Error('找不到匯入前設定備份');
+  downloadBackup70(backup,'書籤工作台_匯入前設定備份.json');
+  importStatus59('已匯出匯入前設定備份。要還原時請先匯出目前設定，再用「匯入設定 JSON」選取檔案。');
+ }catch(err){importStatus59('匯出失敗：'+err.message,true)}
+};
+chrome.storage.onChanged.addListener((changes,area)=>{if(area==='local'&&changes[PRE_IMPORT_BACKUP70])void refreshRecoveryExport70()});
+$$('[data-settings-tab="data"]').forEach(btn=>btn.addEventListener('click',()=>void refreshRecoveryExport70()));
+$('#settingsBtn').addEventListener('click',()=>void refreshRecoveryExport70());
 $('#exportConfig').onclick=async()=>{
  try{
   await workspaceSaveQueue;
@@ -1345,17 +1423,14 @@ $('#exportConfig').onclick=async()=>{
   const refs=WorkspaceBackup59.buildPortableRefs(persisted,native.bookmarks,native.folders);
   const backup={type:'bookmark-workspace-v2',backupVersion:5,exportedAt:new Date().toISOString(),settings:clone(persisted),...refs};
   WorkspaceBackup59.assertBackup(backup);
-  const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
-  const url=URL.createObjectURL(blob),a=document.createElement('a');
-  a.href=url;a.download='書籤工作台_V2.2.8.69_完整設定備份.json';a.click();
-  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  downloadBackup70(backup,'書籤工作台_V2.2.8.70_完整設定備份.json');
   importStatus59('已匯出：'+backup.settings.spaces.length+' 個工作空間；外觀設定 '+(backup.settings.theme?'已包含':'未包含'));
   toast('已匯出工作台設定 JSON');
  }catch(err){console.error('完整設定匯出失敗',err);importStatus59('匯出失敗：'+err.message,true);toast('備份匯出失敗：'+err.message)}
 };
 $('#importConfigBtn').onclick=()=>$('#importConfig').click();
 async function recordRestoreDiagnostic261(phase,description,extra={}){
- const entry={version:'2.2.8.61',phase,description,time:new Date().toISOString(),...extra};
+ const entry={version:'2.2.8.70',phase,description,time:new Date().toISOString(),...extra};
  try{await chrome.storage.local.set({[RESTORE_DIAGNOSTIC261]:entry})}catch(error){console.error('[JSON 還原診斷] 無法寫入診斷',error)}
  console.info('[JSON 還原診斷]',entry);
  return entry;

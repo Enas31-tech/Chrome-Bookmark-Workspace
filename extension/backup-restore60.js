@@ -1,4 +1,4 @@
-/* V2.2.8.69: validated, portable, non-destructive settings backup merge. */
+/* V2.2.8.70: validated, portable, non-destructive settings backup merge. */
 (function(global){
  'use strict';
  const copy=value=>JSON.parse(JSON.stringify(value));
