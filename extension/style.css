@@ -984,24 +984,33 @@ body:not(.settings-drawer-open) .main { padding-left:clamp(22px,4vw,68px); paddi
 /* V2.2.8.35: fully collapse workspace editing area outside edit mode. */
 .wsInlineManager[hidden]{display:none!important}
 
-/* V2.2.8.37: Google-apps-like launcher; visually independent from workspace themes. */
+/* V2.2.8.71: local Google launcher, three-column sections and independent pins. */
 .headerButtons{position:relative}
 .googleAppsWrap{position:relative;display:inline-flex;flex:0 0 auto}
 .googleAppsButton{width:40px;height:40px;padding:0;display:inline-flex;justify-content:center;align-items:center;border:0;border-radius:50%;background:transparent;color:#5f6368;cursor:pointer;transition:background-color .16s ease;box-shadow:none}
 .googleAppsButton:hover,.googleAppsButton[aria-expanded="true"]{background:#e8eaed;color:#3c4043;filter:none}
-.googleAppsButton:focus-visible,.googleAppItem:focus-visible{outline:2px solid #1a73e8;outline-offset:2px}
-.googleAppsPanel{position:absolute;z-index:120;top:calc(100% + 12px);right:-56px;width:320px;max-width:calc(100vw - 32px);height:min(440px,calc(100vh - 105px));padding:8px 8px 8px;background:#f8fafd;color:#202124;border:1px solid #e1e5eb;border-radius:28px;box-shadow:0 8px 25px rgba(60,64,67,.18),0 1px 3px rgba(60,64,67,.10);font-family:Arial,"Microsoft JhengHei",sans-serif;overflow:hidden}
-.googleAppsPanel[hidden]{display:none!important}
-.googleAppsScroll{height:100%;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#c5c9cd transparent;border-radius:23px}
+.googleAppsButton:focus-visible,.googleAppItem:focus-visible,.googleAppPin:focus-visible,.googleAppsSearch:focus-visible{outline:2px solid #1a73e8;outline-offset:2px}
+.googleAppsPanel{position:fixed;z-index:120;width:344px;max-width:calc(100vw - 16px);height:min(480px,calc(100vh - 16px));padding:12px 9px 8px;background:#f8fafd;color:#202124;border:1px solid #e1e5eb;border-radius:24px;box-shadow:0 8px 25px rgba(60,64,67,.18),0 1px 3px rgba(60,64,67,.10);font-family:Arial,"Microsoft JhengHei",sans-serif;overflow:hidden;display:flex;flex-direction:column;gap:7px}
+.googleAppsPanel[hidden],.googleAppIcon[hidden],.googleAppFallback[hidden],.googleAppsStatus[hidden]{display:none!important}
+.googleAppsSearch{flex:none;width:100%;min-width:0;border:1px solid #d4dce8;border-radius:13px;padding:10px 12px;background:#fff;color:#202124;font-size:13px;line-height:1.25}
+.googleAppsSearch::placeholder{color:#5f6368}
+.googleAppsStatus{flex:none;color:#a32525;font-size:12px;line-height:1.35;margin:0 6px}
+.googleAppsScroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#c5c9cd transparent;border-radius:15px}
 .googleAppsScroll::-webkit-scrollbar{width:7px}.googleAppsScroll::-webkit-scrollbar-thumb{border-radius:8px;background:#c5c9cd}
-.googleAppsGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:4px;row-gap:4px;padding:13px 7px 16px}
-.googleAppItem{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;min-width:0;min-height:94px;padding:13px 2px 9px;border-radius:18px;text-decoration:none;color:#202124;font-size:12px;line-height:1.3;transition:background-color .14s ease}
+.googleAppsGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:4px 4px 12px}
+.googleAppsHeading{grid-column:1/-1;margin:10px 5px 3px;color:#48566a;font-size:12px;font-weight:650;line-height:1.4}
+.googleAppsHeading:first-child{margin-top:3px}
+.googleAppTile{position:relative;min-width:0;border-radius:15px}
+.googleAppItem{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-width:0;min-height:94px;padding:14px 3px 8px;border-radius:15px;text-decoration:none;color:#202124;font-size:12px;line-height:1.25;transition:background-color .14s ease}
 .googleAppItem:hover,.googleAppItem:focus-visible{background:#e5edfc;filter:none}
-.googleAppIcon{display:block;width:44px;height:44px;object-fit:contain;flex:none}
+.googleAppIcon,.googleAppFallback{display:block;width:44px;height:44px;object-fit:contain;flex:none}
+.googleAppFallback{display:grid;place-items:center;border-radius:12px;background:#dce7fb;color:#234d9c;font-size:24px;font-weight:700}
 .googleAppName{display:block;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:center;font-weight:400}
-@media(max-width:980px){.googleAppsPanel{right:auto;left:0}}
-@media(max-width:650px){.googleAppsPanel{position:fixed;top:70px;left:50%;right:auto;transform:translateX(-50%);max-height:calc(100vh - 90px);height:min(440px,calc(100vh - 90px))}}
-
+.googleAppPin{position:absolute;top:2px;right:2px;display:grid;place-items:center;width:26px;height:26px;padding:0;border:0;border-radius:50%;background:#f8fafd;color:#526274;font-size:18px;line-height:1;box-shadow:none}
+.googleAppPin:hover,.googleAppPin:focus-visible{background:#dbe7fb;filter:none}
+.googleAppPin[aria-pressed="true"]{color:#a46500;background:#fff0cf}
+.googleAppPin:disabled{opacity:.5;cursor:default}
+.googleAppsEmpty{grid-column:1/-1;margin:20px 8px;color:#5f6368;font-size:13px;text-align:center}
 
 /* V2.2.8.39 — unified bookmark interaction, respects theme and rearrange mode. */
 #cards .card:not(.dragging):not(.press-holding){
