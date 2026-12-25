@@ -37,6 +37,8 @@ function place(){
  const useAbove=below<240&&above>below;
  const available=useAbove?above:below;
  const height=Math.max(0,Math.min(480,available>=180?available:vh-2*margin));
+ // clientWidth excludes the vertical scrollbar; CSS viewport units do not.
+ panel.style.width=Math.max(0,Math.min(344,vw-2*margin))+'px';
  panel.style.maxHeight=height+'px';
  const width=panel.offsetWidth;
  panel.style.left=Math.max(margin,Math.min(r.right-width+48,vw-width-margin))+'px';

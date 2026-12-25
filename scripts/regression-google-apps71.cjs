@@ -18,7 +18,8 @@ function sharedStore(initial={}){
 function launcher(store){
  let doc;
  class El{
-  constructor(tag){this.tagName=tag;this.children=[];this.dataset={};this.style={};this.attrs={};this.handlers={};this.value='';this.hidden=false;this.scrollTop=0;this.offsetWidth=344;this.offsetHeight=480}
+  constructor(tag){this.tagName=tag;this.children=[];this.dataset={};this.style={};this.attrs={};this.handlers={};this.value='';this.hidden=false;this.scrollTop=0;this.offsetHeight=480}
+  get offsetWidth(){return parseFloat(this.style.width)||344}
   addEventListener(type,fn){(this.handlers[type]??=[]).push(fn)}
   fire(type,props={}){for(const fn of this.handlers[type]||[])fn({target:this,stopPropagation(){},preventDefault(){},...props})}
   append(...children){for(const child of children){child.parentElement=this;this.children.push(child)}}
@@ -37,7 +38,7 @@ function launcher(store){
  const window=new El('window');window.workspaceI18n={getLocale:()=> 'zh-TW'};
  vm.runInNewContext(source,{document:doc,window,chrome:store.chrome,console:{warn(){}}});
  const search=panel.children[0],status=panel.children[1];
- return {grid,search,status,button,panel,doc,lookup:(app,control)=>walk(grid).find(e=>e.dataset.appKey===app&&e.dataset.control===control),tiles:()=>walk(grid).filter(e=>e.dataset.control==='link').map(e=>e.dataset.appKey),headings:()=>grid.children.filter(e=>e.tagName==='h3').map(e=>e.textContent)};
+ return {grid,search,status,button,panel,doc,window,lookup:(app,control)=>walk(grid).find(e=>e.dataset.appKey===app&&e.dataset.control===control),tiles:()=>walk(grid).filter(e=>e.dataset.control==='link').map(e=>e.dataset.appKey),headings:()=>grid.children.filter(e=>e.tagName==='h3').map(e=>e.textContent)};
 }
 function walk(root){return root.children.flatMap(e=>[e,...walk(e)])}
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
@@ -65,4 +66,15 @@ test('rejected storage write leaves original pin state and shows error',async()=
 test('opening focuses search; Escape and link activation close without changing pins',async()=>{
  const l=launcher(sharedStore());await tick();l.button.fire('click');assert.equal(l.panel.hidden,false);assert.equal(l.doc.activeElement,l.search);l.doc.fire('keydown',{key:'Escape'});assert.equal(l.panel.hidden,true);assert.equal(l.doc.activeElement,l.button);
  l.button.fire('click');l.lookup('gmail','link').fire('click');assert.equal(l.panel.hidden,true);
+});
+
+test('panel stays within the scrollbar-excluded viewport and recovers after resize',async()=>{
+ const l=launcher(sharedStore());await tick();l.button.fire('click');
+ for(const [viewport,clientWidth] of [[360,345],[320,305],[1100,1085]]){
+  l.doc.documentElement.clientWidth=clientWidth;
+  l.window.fire('resize');
+  const left=parseFloat(l.panel.style.left),width=parseFloat(l.panel.style.width);
+  assert.equal(width,Math.min(344,clientWidth-16),viewport+'px viewport');
+  assert.ok(left>=8&&left+width<=clientWidth-8);
+ }
 });
