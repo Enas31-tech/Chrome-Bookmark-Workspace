@@ -55,7 +55,10 @@ async function page(){
   await cmd('Input.dispatchMouseEvent',{type:'mousePressed',x:r.x,y:r.y,button:'left',clickCount:1});
   await cmd('Input.dispatchMouseEvent',{type:'mouseReleased',x:r.x,y:r.y,button:'left',clickCount:1});
  };
- const open=async()=>{await click('#googleAppsButton');await until('!document.querySelector("#googleAppsPanel").hidden && !document.querySelector(".googleAppPin")?.disabled')};
+ const open=async()=>{
+  // HTML can appear before the launcher script has rendered its controls or loaded storage.
+  await until('!!document.querySelector(".googleAppPin:not(:disabled)")');
+  await click('#googleAppsButton');await until('!document.querySelector("#googleAppsPanel").hidden && !document.querySelector(".googleAppPin")?.disabled')};
  const escape=async()=>{await cmd('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await cmd('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await until('document.querySelector("#googleAppsPanel").hidden')};
  const search=async value=>run('(()=>{const e=document.querySelector(".googleAppsSearch");e.value='+JSON.stringify(value)+';e.dispatchEvent(new Event("input",{bubbles:true}))})()');
  const navigate=async()=>{await cmd('Page.navigate',{url});await until('!!document.querySelector("#googleAppsButton") && location.protocol==="chrome-extension:"')};
