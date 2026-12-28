@@ -32,3 +32,22 @@ jobs:
       - run: node scripts/browser-google-apps71.cjs
         env:
           CHROME_BIN: chromium
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ea049026170b72a18f35cd15c465f2716af45383
+          path: upgrade-baseline
+          persist-credentials: false
+      - name: Verify same-ID .71 to .72 upgrade
+        env:
+          CHROME_BIN: chromium
+        run: |
+          testdir="$(mktemp -d)"
+          trap 'rm -rf -- "$testdir"' EXIT
+          export WORKSPACE_UPGRADE_PROFILE="$testdir/profile"
+          export WORKSPACE_UPGRADE_EXTENSION="$testdir/extension"
+          cp -a upgrade-baseline/extension "$WORKSPACE_UPGRADE_EXTENSION"
+          WORKSPACE_UPGRADE_PHASE=seed node scripts/browser-google-apps71.cjs
+          rm -rf -- "$WORKSPACE_UPGRADE_EXTENSION"
+          cp -a extension "$WORKSPACE_UPGRADE_EXTENSION"
+          WORKSPACE_UPGRADE_PHASE=check node scripts/browser-google-apps71.cjs
