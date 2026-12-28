@@ -77,6 +77,10 @@ async function layout(p,width,height){
 (async()=>{
  const version=await command('Browser.getVersion');console.log(version.product);
  const p=await page();await p.open();assert.equal(await p.run(count),32);
+ assert.equal(await p.run('document.querySelectorAll(".googleAppBadge").length'),32);
+ assert.equal(await p.run('document.querySelectorAll("#googleAppsGrid img").length'),0);
+ assert.equal(await p.run('new Set([...document.querySelectorAll(".googleAppBadge")].map(e=>e.textContent)).size'),32);
+ assert.equal(await p.run('([...document.querySelectorAll(".googleAppBadge")].every(e=>e.getBoundingClientRect().width===44&&getComputedStyle(e).display!=="none"))'),true);
  await layout(p,1280,800);
  for(const [q,n] of [['GMAIL',1],['雲端硬碟',1],['google sheets',1],['no-such-service',0]]){await p.search(q);assert.equal(await p.run(count),n)}
  assert.equal(await p.run('!!document.querySelector(".googleAppsEmpty")'),true);

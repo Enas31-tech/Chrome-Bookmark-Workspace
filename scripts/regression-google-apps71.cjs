@@ -78,3 +78,12 @@ test('panel stays within the scrollbar-excluded viewport and recovers after resi
   assert.ok(left>=8&&left+width<=clientWidth-8);
  }
 });
+
+test('all 32 destinations render unique, visible unbranded text badges with no image requests',async()=>{
+ const l=launcher(sharedStore());await tick();l.button.fire('click');
+ const nodes=walk(l.grid), badges=nodes.filter(e=>e.className==='googleAppBadge');
+ assert.equal(badges.length,32);assert.equal(new Set(badges.map(e=>e.textContent)).size,32);
+ assert.ok(badges.every(e=>!e.hidden&&e.attrs['aria-hidden']==='true'&&/^[A-Z]{2}$/.test(e.textContent)));
+ assert.equal(nodes.filter(e=>e.tagName==='img').length,0);
+ for(const [, ,url,key] of allApps)assert.equal(l.lookup(key,'link').href,url);
+});
