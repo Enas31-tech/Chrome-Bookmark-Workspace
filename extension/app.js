@@ -1423,14 +1423,14 @@ $('#exportConfig').onclick=async()=>{
   const refs=WorkspaceBackup59.buildPortableRefs(persisted,native.bookmarks,native.folders);
   const backup={type:'bookmark-workspace-v2',backupVersion:5,exportedAt:new Date().toISOString(),settings:clone(persisted),...refs};
   WorkspaceBackup59.assertBackup(backup);
-  downloadBackup70(backup,'書籤工作台_V2.2.8.70_完整設定備份.json');
+  downloadBackup70(backup,'書籤工作台_V2.2.8.72_完整設定備份.json');
   importStatus59('已匯出：'+backup.settings.spaces.length+' 個工作空間；外觀設定 '+(backup.settings.theme?'已包含':'未包含'));
   toast('已匯出工作台設定 JSON');
  }catch(err){console.error('完整設定匯出失敗',err);importStatus59('匯出失敗：'+err.message,true);toast('備份匯出失敗：'+err.message)}
 };
 $('#importConfigBtn').onclick=()=>$('#importConfig').click();
 async function recordRestoreDiagnostic261(phase,description,extra={}){
- const entry={version:'2.2.8.70',phase,description,time:new Date().toISOString(),...extra};
+ const entry={version:'2.2.8.72',phase,description,time:new Date().toISOString(),...extra};
  try{await chrome.storage.local.set({[RESTORE_DIAGNOSTIC261]:entry})}catch(error){console.error('[JSON 還原診斷] 無法寫入診斷',error)}
  console.info('[JSON 還原診斷]',entry);
  return entry;

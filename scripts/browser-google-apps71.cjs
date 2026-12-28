@@ -6,10 +6,12 @@ const {tmpdir}=require('node:os');
 const {resolve,join}=require('node:path');
 const {createHash}=require('node:crypto');
 const assert=require('node:assert/strict');
-const ext=realpathSync(resolve('extension'));
+const phase=process.env.WORKSPACE_UPGRADE_PHASE||'';
+const ext=realpathSync(resolve(process.env.WORKSPACE_UPGRADE_EXTENSION||'extension'));
 const id=createHash('sha256').update(ext).digest('hex').slice(0,32).replace(/./g,c=>String.fromCharCode(97+parseInt(c,16)));
 const url='chrome-extension://'+id+'/newtab.html';
-const profile=mkdtempSync(join(tmpdir(),'workspace-grid71-'));
+const profile=process.env.WORKSPACE_UPGRADE_PROFILE||mkdtempSync(join(tmpdir(),'workspace-grid71-'));
+if(phase&&!process.env.WORKSPACE_UPGRADE_PROFILE)throw Error('Upgrade requires explicitly isolated test profile');
 const browser=spawn(process.env.CHROME_BIN||'chromium',['--headless','--no-sandbox','--no-first-run','--no-default-browser-check','--disable-background-networking','--disable-component-update','--disable-sync','--disable-default-apps','--disable-dev-shm-usage','--host-resolver-rules=MAP * ~NOTFOUND','--disable-extensions-except='+ext,'--load-extension='+ext,'--user-data-dir='+profile,'--remote-debugging-pipe','about:blank'],{stdio:['ignore','ignore','pipe','pipe','pipe']});
 let seq=0,buffer='',stderr='';const pending=new Map();
 browser.stderr.on('data',b=>{stderr=(stderr+b).slice(-3000)});
@@ -77,6 +79,25 @@ async function layout(p,width,height){
 (async()=>{
  const version=await command('Browser.getVersion');console.log(version.product);
  const p=await page();await p.open();assert.equal(await p.run(count),32);
+ if(phase==='seed'){
+  assert.equal(await p.run('chrome.runtime.getManifest().version'),'2.2.8.71');
+  await p.search('gmail');await p.click(pin('gmail'));await p.until(state('gmail')+'==="true"');
+  await p.until('(async()=>!!(await chrome.storage.local.get("workspaceV2")).workspaceV2)()');
+  const seeded=await p.run('(async()=>{const {workspaceV2:s}=await chrome.storage.local.get("workspaceV2");s.fontSize=21;const b=await chrome.bookmarks.create({title:"Dot synthetic upgrade bookmark",url:"https://example.invalid/dot-upgrade"});await chrome.storage.local.set({workspaceV2:s,dotUpgradeTest:{id:chrome.runtime.id,bookmark:b.id}});return true})()');
+  assert.equal(seeded,true);console.log('Real .71 synthetic state and pin saved');return;
+ }
+ if(phase==='check'){
+  assert.equal(await p.run('chrome.runtime.getManifest().version'),'2.2.8.72');
+  assert.equal(await p.run(first),'gmail');assert.equal(await p.run(state('gmail')),'true');
+  const retained=await p.run('(async()=>{const {workspaceV2:s,dotUpgradeTest:t}=await chrome.storage.local.get(["workspaceV2","dotUpgradeTest"]);if(!t)return false;const [b]=await chrome.bookmarks.get(t.bookmark);return t.id===chrome.runtime.id&&s.fontSize===21&&b.title==="Dot synthetic upgrade bookmark"&&b.url==="https://example.invalid/dot-upgrade"})()');
+  assert.equal(retained,true);console.log('Same-ID .71 to .72 upgrade: native bookmark, workspace font size and Gmail pin retained');
+ }
+
+ assert.equal(await p.run('document.querySelectorAll(".googleAppBadge").length'),32);
+ assert.equal(await p.run('document.querySelectorAll("#googleAppsGrid img").length'),0);
+ assert.equal(await p.run('new Set([...document.querySelectorAll(".googleAppBadge")].map(e=>e.textContent)).size'),32);
+ assert.equal(await p.run('([...document.querySelectorAll(".googleAppBadge")].every(e=>e.getBoundingClientRect().width===44&&getComputedStyle(e).display!=="none"))'),true);
+ if(phase==='check'){await layout(p,1280,800);return}
  await layout(p,1280,800);
  for(const [q,n] of [['GMAIL',1],['雲端硬碟',1],['google sheets',1],['no-such-service',0]]){await p.search(q);assert.equal(await p.run(count),n)}
  assert.equal(await p.run('!!document.querySelector(".googleAppsEmpty")'),true);
@@ -94,7 +115,8 @@ async function layout(p,width,height){
  console.log('Real Chromium nine-grid acceptance passed');
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{
  try{await command('Browser.close')}catch{}
+ if(browser.exitCode===null)await Promise.race([new Promise(r=>browser.once('exit',r)),new Promise(r=>setTimeout(r,3000))]);
  if(browser.exitCode===null)browser.kill();
  // Chromium may still be closing, so let it settle before removing only our own test profile.
- await new Promise(r=>setTimeout(r,500));try{rmSync(profile,{recursive:true,force:true,maxRetries:3})}catch{}
+ await new Promise(r=>setTimeout(r,500));if(!phase)try{rmSync(profile,{recursive:true,force:true,maxRetries:3})}catch{}
 });

@@ -991,7 +991,7 @@ body:not(.settings-drawer-open) .main { padding-left:clamp(22px,4vw,68px); paddi
 .googleAppsButton:hover,.googleAppsButton[aria-expanded="true"]{background:#e8eaed;color:#3c4043;filter:none}
 .googleAppsButton:focus-visible,.googleAppItem:focus-visible,.googleAppPin:focus-visible,.googleAppsSearch:focus-visible{outline:2px solid #1a73e8;outline-offset:2px}
 .googleAppsPanel{position:fixed;z-index:120;width:344px;max-width:calc(100vw - 16px);height:min(480px,calc(100vh - 16px));padding:12px 9px 8px;background:#f8fafd;color:#202124;border:1px solid #e1e5eb;border-radius:24px;box-shadow:0 8px 25px rgba(60,64,67,.18),0 1px 3px rgba(60,64,67,.10);font-family:Arial,"Microsoft JhengHei",sans-serif;overflow:hidden;display:flex;flex-direction:column;gap:7px}
-.googleAppsPanel[hidden],.googleAppIcon[hidden],.googleAppFallback[hidden],.googleAppsStatus[hidden]{display:none!important}
+.googleAppsPanel[hidden],.googleAppsStatus[hidden]{display:none!important}
 .googleAppsSearch{flex:none;width:100%;min-width:0;border:1px solid #d4dce8;border-radius:13px;padding:10px 12px;background:#fff;color:#202124;font-size:13px;line-height:1.25}
 .googleAppsSearch::placeholder{color:#5f6368}
 .googleAppsStatus{flex:none;color:#a32525;font-size:12px;line-height:1.35;margin:0 6px}
@@ -1003,8 +1003,7 @@ body:not(.settings-drawer-open) .main { padding-left:clamp(22px,4vw,68px); paddi
 .googleAppTile{position:relative;min-width:0;border-radius:15px}
 .googleAppItem{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-width:0;min-height:94px;padding:14px 3px 8px;border-radius:15px;text-decoration:none;color:#202124;font-size:12px;line-height:1.25;transition:background-color .14s ease}
 .googleAppItem:hover,.googleAppItem:focus-visible{background:#e5edfc;filter:none}
-.googleAppIcon,.googleAppFallback{display:block;width:44px;height:44px;object-fit:contain;flex:none}
-.googleAppFallback{display:grid;place-items:center;border-radius:12px;background:#dce7fb;color:#234d9c;font-size:24px;font-weight:700}
+.googleAppBadge{display:grid;place-items:center;width:44px;height:44px;flex:none;border-radius:10px;background:#e2e8f0;color:#334155;font:700 17px/1 system-ui,sans-serif;letter-spacing:.03em}
 .googleAppName{display:block;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:center;font-weight:400}
 .googleAppPin{position:absolute;top:2px;right:2px;display:grid;place-items:center;width:26px;height:26px;padding:0;border:0;border-radius:50%;background:#f8fafd;color:#526274;font-size:18px;line-height:1;box-shadow:none}
 .googleAppPin:hover,.googleAppPin:focus-visible{background:#dbe7fb;filter:none}

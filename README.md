@@ -6,7 +6,7 @@
 
 **把每天的網路工作，整理成自己的空間。**
 
-`Manifest V3` · `原始碼 v2.2.8.71 公開候選` · `繁體中文` · `Chrome`
+`Manifest V3` · `原始碼 v2.2.8.72 公開候選` · `繁體中文` · `Chrome`
 
 [下載已發布的 v2.2.8.62 候選版](https://github.com/Enas31-tech/Chrome-Bookmark-Workspace/releases/download/v2.2.8.62/Chrome-Bookmark-Workspace-v2.2.8.62.zip) · [安裝指南](INSTALL.md) · [專案網站](https://enas31-tech.github.io/Chrome-Bookmark-Workspace/)
 
@@ -15,7 +15,7 @@
 </div>
 
 > [!IMPORTANT]
-> 公開原始碼候選為 v2.2.8.71，已發布的 Release ZIP 仍為 v2.2.8.62。新版修正跨分頁儲存、跨設定檔還原及不合法備份，並預設關閉外部搜尋建議與 favicon。修正 Chrome 讀回設定時因物件欄位順序不同而誤報還原失敗；原生書籤刪除完成後即顯示復原入口，並可匯出匯入前設定備份；九宮格加入本機搜尋、置頂與三欄分區排版；34 項合成資料回歸及靜態驗證通過；須先在獨立 Chrome 設定檔實機驗收，暫勿用於正式書籤。公開版僅含三筆通用範例及既有圖標，尚未上架 Chrome 線上應用程式商店。
+> 公開原始碼候選為 v2.2.8.72，已發布的 Release ZIP 仍為 v2.2.8.62。新版修正跨分頁儲存、跨設定檔還原及不合法備份，並預設關閉外部搜尋建議與 favicon。修正 Chrome 讀回設定時因物件欄位順序不同而誤報還原失敗；原生書籤刪除完成後即顯示復原入口，並可匯出匯入前設定備份；九宮格加入本機搜尋、置頂與三欄分區排版；36 項合成資料回歸及靜態驗證通過；須先在獨立 Chrome 設定檔實機驗收，暫勿用於正式書籤。公開版僅含三筆通用範例及原創文字徽章，不含 Google 服務圖標，尚未上架 Chrome 線上應用程式商店。
 
 ## 功能特色
 
@@ -41,6 +41,6 @@
 
 ## 文件與維護
 
-[操作手冊](USER-GUIDE.md) · [隱私政策](PRIVACY.md) · [安全說明](SECURITY.md) · [授權待確認](LICENSE-STATUS.md) · [後續規劃](ROADMAP.md) · [發布檢查](PUBLISHING.md) · [版本紀錄](CHANGELOG.md)
+[操作手冊](USER-GUIDE.md) · [隱私政策](PRIVACY.md) · [安全說明](SECURITY.md) · [授權狀態](LICENSE-STATUS.md) · [後續規劃](ROADMAP.md) · [發布檢查](PUBLISHING.md) · [版本紀錄](CHANGELOG.md)
 
 非 Google 或 Chrome 官方產品。

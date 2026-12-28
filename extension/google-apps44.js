@@ -1,9 +1,10 @@
-/* V2.2.8.71: local Google service directory, search and pinned shortcuts. */
+/* V2.2.8.72: local Google service directory, search and pinned shortcuts. */
 (()=>{'use strict';
 const wrap=document.querySelector('#googleAppsWrap'),button=document.querySelector('#googleAppsButton'),panel=document.querySelector('#googleAppsPanel'),grid=document.querySelector('#googleAppsGrid');
 if(!wrap||!button||!panel||!grid)return;
 const apps=[["帳戶", "Account", "https://myaccount.google.com/", "account"], ["Google 搜尋", "Search", "https://www.google.com/", "search"], ["Gmail", "Gmail", "https://mail.google.com/", "gmail"], ["地圖", "Maps", "https://maps.google.com/", "maps"], ["YouTube", "YouTube", "https://www.youtube.com/", "youtube"], ["雲端硬碟", "Drive", "https://drive.google.com/", "drive"], ["日曆", "Calendar", "https://calendar.google.com/", "calendar"], ["翻譯", "Translate", "https://translate.google.com/", "translate"], ["相簿", "Photos", "https://photos.google.com/", "photos"], ["文件", "Docs", "https://docs.google.com/", "docs"], ["試算表", "Sheets", "https://sheets.google.com/", "sheets"], ["Keep", "Keep", "https://keep.google.com/", "keep"], ["Meet", "Meet", "https://meet.google.com/", "meet"], ["Chat", "Chat", "https://chat.google.com/", "chat"], ["簡報", "Slides", "https://slides.google.com/", "slides"], ["表單", "Forms", "https://forms.google.com/", "forms"], ["Classroom", "Classroom", "https://classroom.google.com/", "classroom"], ["地球", "Earth", "https://earth.google.com/web/", "earth"], ["新聞", "News", "https://news.google.com/", "news"], ["財經", "Finance", "https://www.google.com/finance/", "finance"], ["圖書", "Books", "https://books.google.com/", "books"], ["Google One", "Google One", "https://one.google.com/", "one"], ["Play", "Play", "https://play.google.com/store", "play"], ["購物", "Shopping", "https://shopping.google.com/", "shopping"], ["藝術與文化", "Arts & Culture", "https://artsandculture.google.com/", "arts"], ["我的活動", "My Activity", "https://myactivity.google.com/", "activity"], ["聯絡人", "Contacts", "https://contacts.google.com/", "contacts"], ["尋找裝置", "Find Hub", "https://www.google.com/android/find/", "findhub"], ["廣告", "Google Ads", "https://ads.google.com/", "ads"], ["趨勢", "Trends", "https://trends.google.com/", "trends"], ["字型", "Fonts", "https://fonts.google.com/", "fonts"], ["雲端平台", "Google Cloud", "https://cloud.google.com/", "cloud"]];
-// Public build: keep the existing local SVGs. No Google account data is accessed.
+// Unbranded local text badges; no product logo or Google account access.
+const badges="AC SE GM MA YT DR CA TR PH DO SH KE ME CH SL FO CL EA NE FI BO ON PL SP AR MY CO FH AD TN FT GC".split(" ");
 const labels={
  'zh-TW':['常用 Google 應用','更多 Google 應用','置頂服務','搜尋 Google 服務…','找不到相符的服務','置頂','取消置頂','無法儲存置頂設定，請稍後重試','新分頁','搜尋結果','Google 應用程式'],
  'zh-CN':['常用 Google 应用','更多 Google 应用','置顶服务','搜索 Google 服务…','找不到匹配的服务','置顶','取消置顶','无法保存置顶设置，请稍后重试','新标签页','搜索结果','Google 应用程序'],
@@ -51,11 +52,9 @@ function makeTile(app,l,zh){
  const [zhname,enname,url,icon]=app,name=zh?zhname:enname,isPinned=pinned.has(icon);
  const tile=document.createElement('div');tile.className='googleAppTile';
  const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.className='googleAppItem';a.title=name;a.setAttribute('aria-label',name+' ('+l[8]+')');a.dataset.appKey=icon;a.dataset.control='link';
- const img=document.createElement('img');img.className='googleAppIcon';img.width=44;img.height=44;img.alt='';img.loading='lazy';
- const fallback=document.createElement('span');fallback.className='googleAppFallback';fallback.textContent=enname.slice(0,1);fallback.hidden=true;fallback.setAttribute('aria-hidden','true');
- img.addEventListener('error',()=>{img.hidden=true;fallback.hidden=false},{once:true});img.src='google-icons/'+icon+'.svg';
+ const badge=document.createElement('span');badge.className='googleAppBadge';badge.textContent=badges[apps.indexOf(app)];badge.setAttribute('aria-hidden','true');
  const label=document.createElement('span');label.className='googleAppName';label.textContent=name;
- a.append(img,fallback,label);a.addEventListener('click',close);a.addEventListener('auxclick',e=>{if(e.button===1)close()});
+ a.append(badge,label);a.addEventListener('click',close);a.addEventListener('auxclick',e=>{if(e.button===1)close()});
  const pin=document.createElement('button');pin.type='button';pin.className='googleAppPin';pin.dataset.appKey=icon;pin.dataset.control='pin';pin.textContent=isPinned?'★':'☆';pin.disabled=!ready;pin.setAttribute('aria-busy',String(pending.has(icon)));pin.setAttribute('aria-pressed',String(isPinned));pin.title=(isPinned?l[6]:l[5])+' '+name;pin.setAttribute('aria-label',pin.title);
  pin.addEventListener('click',()=>toggle(icon));
  tile.append(a,pin);grid.append(tile);
