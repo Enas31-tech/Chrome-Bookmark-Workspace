@@ -6,16 +6,16 @@
 
 **把每天的網路工作，整理成自己的空間。**
 
-`Manifest V3` · `原始碼 v2.2.8.72 公開候選` · `繁體中文` · `Chrome`
+`Manifest V3` · `v2.2.8.72 公開預覽版` · `繁體中文` · `Chrome`
 
-[下載已發布的 v2.2.8.62 候選版](https://github.com/Enas31-tech/Chrome-Bookmark-Workspace/releases/download/v2.2.8.62/Chrome-Bookmark-Workspace-v2.2.8.62.zip) · [安裝指南](INSTALL.md) · [專案網站](https://enas31-tech.github.io/Chrome-Bookmark-Workspace/)
+[下載 v2.2.8.72 預覽版](https://github.com/Enas31-tech/Chrome-Bookmark-Workspace/releases/download/v2.2.8.72/Chrome-Bookmark-Workspace-v2.2.8.72.zip) · [安裝指南](INSTALL.md) · [專案網站](https://enas31-tech.github.io/Chrome-Bookmark-Workspace/)
 
 <a href="https://enas31-tech.github.io/Chrome-Bookmark-Workspace/support/"><img src="https://img.shields.io/badge/%E8%AB%8B%E4%BD%9C%E8%80%85%E5%96%9D%E5%92%96%E5%95%A1-f59e0b?style=for-the-badge" alt="請作者喝咖啡" width="220"></a>
 
 </div>
 
 > [!IMPORTANT]
-> 公開原始碼候選為 v2.2.8.72，已發布的 Release ZIP 仍為 v2.2.8.62。新版修正跨分頁儲存、跨設定檔還原及不合法備份，並預設關閉外部搜尋建議與 favicon。修正 Chrome 讀回設定時因物件欄位順序不同而誤報還原失敗；原生書籤刪除完成後即顯示復原入口，並可匯出匯入前設定備份；九宮格加入本機搜尋、置頂與三欄分區排版；36 項合成資料回歸及靜態驗證通過；須先在獨立 Chrome 設定檔實機驗收，暫勿用於正式書籤。公開版僅含三筆通用範例及原創文字徽章，不含 Google 服務圖標，尚未上架 Chrome 線上應用程式商店。
+> v2.2.8.72 已發布為預覽版（Pre-release），舊版 v2.2.8.62 仍保留。新版修正跨分頁儲存、跨設定檔還原及不合法備份，並預設關閉外部搜尋建議與 favicon。修正 Chrome 讀回設定時因物件欄位順序不同而誤報還原失敗；原生書籤刪除完成後即顯示復原入口，並可匯出匯入前設定備份；九宮格加入本機搜尋、置頂與三欄分區排版；36 項回歸及靜態驗證、隔離 Chromium 乾淨安裝和 .71 → .72 同 ID 升級均通過；預覽版仍建議先在獨立 Chrome 設定檔測試並備份。公開版僅含三筆通用範例及原創文字徽章，不含 Google 服務圖標，尚未上架 Chrome 線上應用程式商店。
 
 ## 功能特色
 
