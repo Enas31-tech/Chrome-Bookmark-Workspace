@@ -43,9 +43,12 @@ async function page(){
   return r.result.value;
  };
  const until=async expression=>{
-  const end=Date.now()+10000;let last;
+  const end=Date.now()+15000;let last;
   while(Date.now()<end){try{if(await run(expression))return}catch(e){last=e}await new Promise(r=>setTimeout(r,80))}
-  throw Error('Condition timed out: '+expression+' '+(last?.message||''));
+  // Keep failures actionable without logging storage values or reducing assertion coverage.
+  let details;
+  try{details=await run('JSON.stringify({readyState:document.readyState,guideOpen:window.__workspaceGuideDiagnostic?.isTourOpen(),tourSeen:window.__workspaceGuideDiagnostic?.getState().tourSeen,panelHidden:document.querySelector("#googleAppsPanel")?.hidden,buttonExpanded:document.querySelector("#googleAppsButton")?.getAttribute("aria-expanded"),pins:document.querySelectorAll(".googleAppPin:not(:disabled)").length})')}catch{}
+  throw Error('Condition timed out: '+expression+' '+(last?.message||'')+' '+(details||''));
  };
  const viewport=(width,height)=>cmd('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
  const click=async selector=>{
@@ -57,10 +60,27 @@ async function page(){
   await cmd('Input.dispatchMouseEvent',{type:'mousePressed',x:r.x,y:r.y,button:'left',clickCount:1});
   await cmd('Input.dispatchMouseEvent',{type:'mouseReleased',x:r.x,y:r.y,button:'left',clickCount:1});
  };
+ const prepareLauncher=async()=>{
+  // First-use guidance starts asynchronously, including on the old .71 build.
+  // Wait for its actual decision, then dismiss it using the visible control.
+  // Merely waiting for pin storage allows the delayed overlay to intercept clicks.
+  await until('document.readyState==="complete" && !!window.__workspaceGuideDiagnostic && (window.__workspaceGuideDiagnostic.getState().tourSeen || window.__workspaceGuideDiagnostic.isTourOpen())');
+  const guide='window.__workspaceGuideDiagnostic';
+  if(phase==='check'){
+   assert.equal(await run(guide+'.getState().tourSeen'),true,'Upgrade did not retain completed onboarding');
+   assert.equal(await run(guide+'.isTourOpen()'),false,'Upgrade unexpectedly reopened onboarding');
+  }else if(await run(guide+'.isTourOpen()')){
+   await click('#guideSkipAll');
+   console.log('First-use onboarding dismissed via its visible control');
+  }
+  await until('(async()=>'+guide+'.getState().tourSeen && !'+guide+'.isTourOpen() && (await chrome.storage.local.get("workspaceGuideV22821")).workspaceGuideV22821?.tourSeen===true)()');
+  await until('!!document.querySelector(".googleAppPin:not(:disabled)") && document.querySelector("#googleAppsPanel").hidden && document.querySelector("#googleAppsButton").getAttribute("aria-expanded")==="false"');
+ };
  const open=async()=>{
-  // HTML can appear before the launcher script has rendered its controls or loaded storage.
-  await until('!!document.querySelector(".googleAppPin:not(:disabled)")');
-  await click('#googleAppsButton');await until('!document.querySelector("#googleAppsPanel").hidden && !document.querySelector(".googleAppPin")?.disabled')};
+  await prepareLauncher();
+  await click('#googleAppsButton');
+  await until('!document.querySelector("#googleAppsPanel").hidden && document.querySelector("#googleAppsButton").getAttribute("aria-expanded")==="true" && !!document.querySelector(".googleAppPin:not(:disabled)")');
+ };
  const escape=async()=>{await cmd('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await cmd('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await until('document.querySelector("#googleAppsPanel").hidden')};
  const search=async value=>run('(()=>{const e=document.querySelector(".googleAppsSearch");e.value='+JSON.stringify(value)+';e.dispatchEvent(new Event("input",{bubbles:true}))})()');
  const navigate=async()=>{await cmd('Page.navigate',{url});await until('!!document.querySelector("#googleAppsButton") && location.protocol==="chrome-extension:"')};
