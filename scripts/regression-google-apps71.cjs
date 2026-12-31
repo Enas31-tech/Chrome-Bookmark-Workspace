@@ -6,10 +6,13 @@ const vm=require('node:vm');
 const source=fs.readFileSync('extension/google-apps44.js','utf8');
 const allApps=JSON.parse(source.match(/const apps=(\[.*?\]);/s)[1]);
 const prefix='googleAppsPinned71:';
+require('../extension/backup-restore60.js');
+const Pins=global.WorkspaceBackup59.googlePins;
 function sharedStore(initial={}){
- const values={...initial},listeners=[];
+ const values={...initial},listeners=[];let queue=Promise.resolve();
+ const exclusive=fn=>{const result=queue.catch(()=>{}).then(fn);queue=result;return result};
  function emit(changes){for(const fn of listeners)fn(changes,'local')}
- return {values,listeners,chrome:{storage:{local:{
+ return {values,listeners,exclusive,chrome:{storage:{local:{
   get:async keys=>Object.fromEntries(keys.filter(k=>Object.hasOwn(values,k)).map(k=>[k,values[k]])),
   set:async record=>{const changes={};for(const [k,v] of Object.entries(record)){changes[k]={oldValue:values[k],newValue:v};values[k]=v}emit(changes)},
   remove:async key=>{const old=values[key];delete values[key];emit({[key]:{oldValue:old}})}
@@ -36,7 +39,7 @@ function launcher(store){
  const byId={googleAppsWrap:wrap,googleAppsButton:button,googleAppsPanel:panel,googleAppsGrid:grid};
  doc=new El('document');doc.activeElement=button;doc.documentElement={clientWidth:1100,clientHeight:800};doc.createElement=tag=>new El(tag);doc.querySelector=sel=>byId[sel.slice(1)];
  const window=new El('window');window.workspaceI18n={getLocale:()=> 'zh-TW'};
- vm.runInNewContext(source,{document:doc,window,chrome:store.chrome,console:{warn(){}}});
+ vm.runInNewContext(source,{document:doc,window,chrome:store.chrome,WorkspaceStorage68:{exclusive:store.exclusive},console:{warn(){}}});
  const search=panel.children[0],status=panel.children[1];
  return {grid,search,status,button,panel,doc,window,lookup:(app,control)=>walk(grid).find(e=>e.dataset.appKey===app&&e.dataset.control===control),tiles:()=>walk(grid).filter(e=>e.dataset.control==='link').map(e=>e.dataset.appKey),headings:()=>grid.children.filter(e=>e.tagName==='h3').map(e=>e.textContent)};
 }
@@ -86,4 +89,21 @@ test('all 32 destinations render unique, visible unbranded text badges with no i
  assert.ok(badges.every(e=>!e.hidden&&e.attrs['aria-hidden']==='true'&&/^[A-Z]{2}$/.test(e.textContent)));
  assert.equal(nodes.filter(e=>e.tagName==='img').length,0);
  for(const [, ,url,key] of allApps)assert.equal(l.lookup(key,'link').href,url);
+});
+
+test('fixed pin IDs match the real launcher and import syncs all tabs without touching other keys',async()=>{
+ assert.deepEqual(Pins.keys,allApps.map(a=>prefix+a[3]));
+ const store=sharedStore({[prefix+'gmail']:true,[prefix+'unrecognized']:true,workspaceV2:{theme:'keep'}}),a=launcher(store),b=launcher(store);await tick();
+ await store.exclusive(()=>store.chrome.storage.local.set(Pins.updates(['drive'])));
+ assert.equal(a.tiles()[0],'drive');assert.equal(b.tiles()[0],'drive');
+ assert.equal(a.lookup('gmail','pin').attrs['aria-pressed'],'false');assert.deepEqual(store.values.workspaceV2,{theme:'keep'});assert.equal(store.values[prefix+'unrecognized'],true);
+});
+test('pin edits wait for an atomic restore and pending verification blocks writes',async()=>{
+ const store=sharedStore(),a=launcher(store);await tick();
+ let release;const hold=store.exclusive(async()=>{await new Promise(resolve=>{release=resolve});await store.chrome.storage.local.set({...Pins.updates(['drive']),workspaceV2RestoreJournal261:{phase:'pending'}})});
+ await tick();a.lookup('gmail','pin').fire('click');await tick();assert.equal(store.values[prefix+'gmail'],undefined);
+ release();await hold;await tick();
+ assert.equal(store.values[prefix+'gmail'],false);assert.equal(a.lookup('gmail','pin').attrs['aria-pressed'],'false');assert.equal(a.status.hidden,false);
+ await store.chrome.storage.local.set({workspaceV2RestoreJournal261:{phase:'verified'}});
+ a.lookup('gmail','pin').fire('click');await tick();assert.equal(store.values[prefix+'gmail'],true);
 });

@@ -149,6 +149,32 @@ async function layout(p,width,height){
  await p.run('document.querySelector("#webSearch").dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))');
  assert.equal(await p.run('document.querySelector("#smartSuggestions").hidden'),true);
  console.log('Version, explicit Iconify loading and search dismissal passed');
+ // Exercise the actual export/import UI in the disposable profile. Capture the downloaded
+ // Blob locally; no external request. Confirm only these synthetic test imports.
+ await p.viewport(1280,800);
+ const exported=async selector=>{
+  await p.run(`(()=>{window.__dotExportBlob=null;const original=URL.createObjectURL;URL.createObjectURL=blob=>{window.__dotExportBlob=blob;URL.createObjectURL=original;return original.call(URL,blob)};document.querySelector("#settingsBtn").click();document.querySelector('[data-settings-tab="data"]').click()})()`);
+  await p.until('!document.querySelector('+JSON.stringify(selector)+').disabled');
+  await p.run('document.querySelector('+JSON.stringify(selector)+').click()');
+  await p.until('!!window.__dotExportBlob');
+  return p.run('window.__dotExportBlob.text().then(JSON.parse)');
+ };
+ const originalBackup=await exported('#exportConfig');
+ assert.deepEqual(originalBackup.googleAppsPinned,['gmail']);
+ const native=await p.run('chrome.bookmarks.create({title:"Synthetic pin backup test",url:"https://example.invalid/pin-backup"})');
+ const importBackup=async backup=>{
+  await p.run(`(()=>{window.confirm=()=>true;window.__dotImportMarker=true;const e=document.querySelector("#importConfig"),d=new DataTransfer();d.items.add(new File([`+JSON.stringify(JSON.stringify(backup))+`],"synthetic.json",{type:"application/json"}));e.files=d.files;e.dispatchEvent(new Event("change",{bubbles:true}))})()`);
+  await p.until('(async()=>!window.__dotImportMarker&&(await chrome.storage.local.get("workspaceV2RestoreJournal261")).workspaceV2RestoreJournal261?.phase==="verified")()');
+ };
+ await importBackup({...originalBackup,googleAppsPinned:['drive']});
+ await q.until(state('drive')+'==="true"');await q.search('gmail');await q.until(state('gmail')+'==="false"');
+ const recovery=await exported('#exportRecovery70');assert.deepEqual(recovery.googleAppsPinned,['gmail']);
+ const legacy={...originalBackup};delete legacy.googleAppsPinned;
+ await importBackup(legacy);await q.search('drive');await q.until(state('drive')+'==="true"');
+ await importBackup({...originalBackup,googleAppsPinned:[]});await q.until(state('drive')+'==="false"');
+ await importBackup(recovery);await q.search('gmail');await q.until(state('gmail')+'==="true"');
+ assert.equal(await p.run('chrome.bookmarks.get('+JSON.stringify(native.id)+').then(rows=>rows[0].url)'),native.url);
+ console.log('Real Chromium JSON export, pin restoration, cross-tab sync, legacy preservation, empty list and recovery export passed');
  console.log('Real Chromium nine-grid acceptance passed');
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{
  try{await command('Browser.close')}catch{}
