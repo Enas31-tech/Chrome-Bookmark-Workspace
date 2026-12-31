@@ -382,3 +382,42 @@ test('startup journal also verifies recorded pins and does not overwrite mismatc
  assert.equal(diag[0][0],'failed');assert.equal(updates[0].J.phase,'failed');assert.ok(updates.every(v=>!Object.hasOwn(v,'workspaceV2')&&B.googlePins.keys.every(k=>!Object.hasOwn(v,k))));
  Object.assign(data,B.googlePins.updates(['gmail']));await api.verifyRestoreAtStartup261();assert.equal(diag[1][0],'verified');
 });
+
+function bookmarkPagingFixture(){
+ const state={active:'work',selection:'all',cardMode:'compact',favorites:{},aliases:{}};
+ const folders=[{id:'a',title:'A',path:'A',parentId:'root'},{id:'b',title:'B',path:'B',parentId:'root'}];
+ const items=folders.flatMap(f=>Array.from({length:360},(_,index)=>({id:f.id+index,folderId:f.id,title:(index<240?'Alpha':'Beta')+' '+String(index).padStart(3,'0'),url:'https://example.invalid/'+f.id+index,path:f.path,index,dateAdded:index})));
+ function node(){return {dataset:{},children:[],append(...children){this.children.push(...children)},replaceChildren(){this.children=[]}}}
+ const els=Object.fromEntries(['#cards','#sort','#folderHeading','#folderBreadcrumb','#summary'].map(k=>[k,node()]));
+ els['#sort'].value='default';
+ const $=k=>els[k];
+ const makeButton=(label,fn,cls)=>({...node(),textContent:label,onclick:fn,className:cls});
+ const makeCard=item=>({...node(),item});
+ const api=new Function('$','state','items','folders','document','folderDesc','selectedFolderInfo','bookmarkBarRoot','makeCard','wireReorder','makeButton',
+  "let bookQ='';"+block('function bookmarkGroupFolder(', 'let pressVisualTimer=')+";return {renderAll,query(q){bookQ=q}}")(
+  $,state,items,folders,{createElement:node},id=>new Set([id]),()=>({title:state.selection,path:[state.selection]}),()=> 'root',makeCard,()=>{},makeButton);
+ const cards=()=>els['#cards'].children.filter(n=>n.item);
+ const more=()=>els['#cards'].children.find(n=>n.className==='loadMoreBookmarks');
+ return {state,els,api,cards,more};
+}
+test('large bookmark lists reset pagination on folder, query, order or workspace changes only',()=>{
+ const h=bookmarkPagingFixture(),{api,state,els,cards,more}=h;
+ api.renderAll();assert.equal(cards().length,120);
+ more().onclick();assert.equal(cards().length,240);
+ api.renderAll();assert.equal(cards().length,240,'same result set retains load more');
+ state.selection='f:b';api.renderAll();assert.equal(cards().length,120);assert.ok(cards().every(x=>x.item.folderId==='b'));
+ more().onclick();assert.equal(cards().length,240);
+ api.query('alpha');api.renderAll();assert.equal(cards().length,120);assert.ok(cards().every(x=>x.item.title.startsWith('Alpha')));
+ more().onclick();assert.equal(cards().length,240);assert.equal(more(),undefined);
+ api.query('ALPHA');api.renderAll();assert.equal(cards().length,240,'case-only change has same scope');
+ api.query('no match');api.renderAll();assert.equal(cards().length,0);
+ api.query('');api.renderAll();assert.equal(cards().length,120);
+ more().onclick();els['#sort'].value='recent';api.renderAll();assert.equal(cards().length,120);assert.equal(cards()[0].item.index,359);
+ more().onclick();state.active='home';api.renderAll();assert.equal(cards().length,120);
+});
+test('bookmark filtering does not recreate unrelated shortcut DOM',()=>{
+ const handler=code.match(/\$\('#bookmarkSearch'\)\.oninput=(.*?);\$\('#sort'\)/)?.[1];
+ assert.ok(handler);
+ const calls=[];const h=new Function('renderAll','renderQuick',"let bookQ='';const handle="+handler+";return value=>{handle({target:{value}});return bookQ}")(()=>calls.push('all'),()=>calls.push('quick'));
+ assert.equal(h('Alpha'),'Alpha');assert.deepEqual(calls,['all']);
+});

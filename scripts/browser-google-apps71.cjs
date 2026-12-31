@@ -175,6 +175,38 @@ async function layout(p,width,height){
  await importBackup(recovery);await q.search('gmail');await q.until(state('gmail')+'==="true"');
  assert.equal(await p.run('chrome.bookmarks.get('+JSON.stringify(native.id)+').then(rows=>rows[0].url)'),native.url);
  console.log('Real Chromium JSON export, pin restoration, cross-tab sync, legacy preservation, empty list and recovery export passed');
+
+ // Native synthetic bookmarks exist only in the disposable Chromium profile.
+ await p.viewport(1280,800);
+ const generated=await p.run(`(async()=>{
+  const tree=await chrome.bookmarks.getTree(),root=tree[0].children.find(x=>x.id==='1')||tree[0].children.find(x=>!x.url);
+  const ids=[];
+  for(const name of ['Dot paging A','Dot paging B']){
+   const folder=await chrome.bookmarks.create({parentId:root.id,title:name});ids.push(folder.id);
+   for(let offset=0;offset<240;offset+=40){
+    await Promise.all(Array.from({length:40},(_,i)=>chrome.bookmarks.create({parentId:folder.id,title:'Alpha '+String(offset+i).padStart(3,'0'),url:'https://example.invalid/'+folder.id+'/'+(offset+i)})));
+   }
+  }
+  return ids;
+ })()`);
+ for(const id of generated)await p.until('document.querySelector('+JSON.stringify('#navigation [data-folder-id="'+id+'"] .count')+')?.textContent==="240"');
+ const find='document.querySelectorAll("#cards .card").length';
+ const select=async id=>p.run('document.querySelector('+JSON.stringify('#navigation [data-folder-id="'+id+'"] .navitem')+').click()');
+ const more=async()=>p.run('document.querySelector("#cards .loadMoreBookmarks").click()');
+ const filter=async value=>p.run('(()=>{const e=document.querySelector("#bookmarkSearch");e.value='+JSON.stringify(value)+';e.dispatchEvent(new Event("input",{bubbles:true}))})()');
+ await select(generated[0]);await p.until(find+'===120');
+ await more();await p.until(find+'===240');
+ await p.run('document.querySelector("#sort").dispatchEvent(new Event("change",{bubbles:true}))');
+ assert.equal(await p.run(find),240,'same result set retains load more');
+ await select(generated[1]);await p.until(find+'===120');
+ await more();await p.until(find+'===240');
+ await p.run('window.__quickDOMBeforePaging=document.querySelector("#quickCards").firstElementChild');
+ await filter('Alpha');await p.until(find+'===120');
+ assert.equal(await p.run('window.__quickDOMBeforePaging===document.querySelector("#quickCards").firstElementChild'),true,'filter does not recreate shortcuts');
+ await more();await p.until(find+'===240');
+ await p.run('(()=>{const e=document.querySelector("#sort");e.value="recent";e.dispatchEvent(new Event("change",{bubbles:true}))})()');
+ await p.until(find+'===120');
+ console.log('480 native synthetic bookmarks: paging reset/retention and unchanged quick DOM passed');
  console.log('Real Chromium nine-grid acceptance passed');
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{
  try{await command('Browser.close')}catch{}
