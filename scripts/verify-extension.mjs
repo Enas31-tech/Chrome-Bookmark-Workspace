@@ -13,6 +13,11 @@ for (const source of readdirSync(root).filter(name => name.endsWith('.js'))) {
 }
 const entry = manifest.chrome_url_overrides.newtab;
 assert.ok(existsSync(path.join(root, entry)), 'New tab entry missing');
+const entryHtml = read(entry);
+const title = entryHtml.match(/<title>([^<]*)<\/title>/i)?.[1];
+const description = entryHtml.match(/<meta\b[^>]*content="([^"]*)"[^>]*name="description"[^>]*>/i)?.[1];
+assert.ok(title?.includes('V'+manifest.version), 'New tab title version must match manifest');
+assert.ok(description?.includes('V'+manifest.version), 'New tab description version must match manifest');
 for (const icon of Object.values(manifest.icons)) assert.ok(existsSync(path.join(root, icon)), icon);
 for (const [, file] of read(entry).matchAll(/<(?:script|link)\b[^>]*?(?:src|href)=["']([^"']+)["']/g)) {
   if (!/^(?:https?:|data:)/i.test(file)) assert.ok(existsSync(path.join(root, file)), file);
