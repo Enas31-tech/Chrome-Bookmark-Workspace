@@ -397,11 +397,14 @@ function bookmarkGroupFolder(item, selectedId, folderById){
 function renderAll(){
  const wrap=$('#cards');wrap.className='cards '+state.cardMode;
  const selection=state.selection,selectedId=selection.startsWith('f:')?selection.slice(2):null;
+ const sort=$('#sort').value,q=bookQ.toLowerCase();
+ // Keep “load more” only within the same result set. A new search/folder/order starts at 120.
+ const pageScope=JSON.stringify([state.active,selection,q,sort]);
+ if(wrap.dataset.pageScope!==pageScope){wrap.dataset.pageScope=pageScope;wrap.dataset.visibleLimit='120'}
  const descendants=selectedId?folderDesc(selectedId):null;
  let list=items.filter(x=>selection==='all'||selection==='fav'&&state.favorites[x.id]||descendants&&descendants.has(x.folderId));
  const unfiltered=list.length;
- if(bookQ){const q=bookQ.toLowerCase();list=list.filter(x=>[x.title,x.url,x.path,state.aliases[x.id]].some(y=>String(y||'').toLowerCase().includes(q)))}
- const sort=$('#sort').value;
+ if(q)list=list.filter(x=>[x.title,x.url,x.path,state.aliases[x.id]].some(y=>String(y||'').toLowerCase().includes(q)));
  const folderById=new Map(folders.map(f=>[f.id,f]));
  const immediateChildren=selectedId?folders.filter(f=>f.parentId===selectedId):[];
  const groupedView=selection==='all'||selection==='fav'||immediateChildren.length>0;
@@ -412,7 +415,7 @@ function renderAll(){
   group.sort((a,b)=>sort==='recent'?Number(b.dateAdded||0)-Number(a.dateAdded||0):sort==='name'?a.title.localeCompare(b.title,'zh-Hant'):sort==='manual'?(a.folderId===b.folderId?Number(a.index||0)-Number(b.index||0):folderTitle(a.folderId).localeCompare(folderTitle(b.folderId),'zh-Hant')):Number(!!state.favorites[b.id])-Number(!!state.favorites[a.id])||a.title.localeCompare(b.title,'zh-Hant'));
  }
  let keys=[...groups.keys()];
- if(groupedView){if(selectedId){keys.sort((a,b)=>a===selectedId?-1:b===selectedId?1:(immediateChildren.findIndex(f=>f.id===a)-immediateChildren.findIndex(f=>f.id===b)))}else keys.sort((a,b)=>folderTitle(a).localeCompare(folderTitle(b),'zh-Hant'))}
+ if(groupedView){if(selectedId){const childOrder=new Map(immediateChildren.map((f,i)=>[f.id,i]));keys.sort((a,b)=>a===selectedId?-1:b===selectedId?1:((childOrder.get(a)??-1)-(childOrder.get(b)??-1)))}else keys.sort((a,b)=>folderTitle(a).localeCompare(folderTitle(b),'zh-Hant'))}
  const info=selectedFolderInfo();$('#folderHeading').textContent=info.title;$('#folderBreadcrumb').textContent=info.path.join(' / ');
  $('#summary').textContent=bookQ?`找到 ${list.length} 個網站（此分類共 ${unfiltered} 筆）`:`共 ${unfiltered} 個網站`;
  wrap.replaceChildren();
@@ -805,7 +808,7 @@ const settingsDrawerObserver = new MutationObserver(() => {
 });
 settingsDrawerObserver.observe(settingsDrawer, {attributes:true, attributeFilter:['open']});
 if (!settingsDrawer.open) restoreFullHomepage();
-$$('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());$('#newFolder').onclick=e=>{const r=e.currentTarget.getBoundingClientRect();showRootFolderMenu({clientX:r.left,clientY:r.bottom+5})};$('#manageGroup').onclick=()=>simple('createGroup');$('#addQuick').onclick=openShortcutDialog;$('#bookmarkSearch').oninput=e=>{bookQ=e.target.value;renderQuick();renderAll()};$('#sort').add(new Option('自訂排列','manual'));$('#sort').onchange=renderAll;$('#cardMode').onchange=()=>{state.cardMode=$('#cardMode').value;save();renderAll()};
+$$('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());$('#newFolder').onclick=e=>{const r=e.currentTarget.getBoundingClientRect();showRootFolderMenu({clientX:r.left,clientY:r.bottom+5})};$('#manageGroup').onclick=()=>simple('createGroup');$('#addQuick').onclick=openShortcutDialog;$('#bookmarkSearch').oninput=e=>{bookQ=e.target.value;renderAll()};$('#sort').add(new Option('自訂排列','manual'));$('#sort').onchange=renderAll;$('#cardMode').onchange=()=>{state.cardMode=$('#cardMode').value;save();renderAll()};
 // V2.2.8.42 - unified search (local bookmarks, spaces and online suggestions).
 const searchInput=$('#webSearch'),suggestBox=$('#smartSuggestions'),searchEngineSelect=$('#engine');let suggestionRows=[],suggestIndex=-1,suggestTimer=null,suggestAbort=null,suggestSerial=0;
 function cancelPendingSuggestions(){clearTimeout(suggestTimer);suggestTimer=null;suggestSerial++;suggestAbort?.abort();suggestAbort=null}
