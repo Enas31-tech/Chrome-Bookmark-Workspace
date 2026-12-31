@@ -113,6 +113,7 @@ async function layout(p,width,height){
   assert.equal(retained,true);console.log('Same-ID .71 to .72 upgrade: native bookmark, workspace font size and Gmail pin retained');
  }
 
+ assert.equal(await p.run('document.title'), '我的書籤工作台 V'+await p.run('chrome.runtime.getManifest().version'));
  assert.equal(await p.run('document.querySelectorAll(".googleAppBadge").length'),32);
  assert.equal(await p.run('document.querySelectorAll("#googleAppsGrid img").length'),0);
  assert.equal(await p.run('new Set([...document.querySelectorAll(".googleAppBadge")].map(e=>e.textContent)).size'),32);
@@ -132,6 +133,22 @@ async function layout(p,width,height){
  console.log('Search, pins, reload and cross-tab state passed');
  await p.escape();assert.equal(await p.run('document.activeElement.id'),'googleAppsButton');
  for(const [width,height] of [[768,500],[360,640],[320,320]]){await p.viewport(width,height);await p.open();await layout(p,width,height);await p.escape()}
+ // Smoke-test the actual new-tab UI after closing the launcher. A fetch spy uses no external service.
+ await p.run('(()=>{const original=window.fetch;window.__iconifyRequestsTest=0;window.fetch=(url,...args)=>{if(String(url).startsWith("https://api.iconify.design/")){window.__iconifyRequestsTest++;return Promise.reject(new Error("offline test"));}return original(url,...args)}})()');
+ await p.run('document.querySelector("#settingsBtn").click()');
+ await p.until('document.querySelector("#settings").open');
+ assert.equal(await p.run('window.__iconifyRequestsTest'),0,'Settings must not preload hidden Iconify choices');
+ await p.run(`document.querySelector('[data-settings-tab="workspace"]').click();document.querySelector("#openWorkspaceIconLibrary").click()`);
+ await p.until('document.querySelector("#sharedIconDialog").open');
+ assert.equal(await p.run('window.__iconifyRequestsTest'),12,'Explicit icon picker still loads its built-in choices');
+ await p.run('document.querySelector("#sharedIconClose").click();document.querySelector("#settings").close()');
+ await p.run('(()=>{const e=document.querySelector("#webSearch");e.value="日常";e.dispatchEvent(new Event("input",{bubbles:true}));e.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))})()');
+ await new Promise(r=>setTimeout(r,350));assert.equal(await p.run('document.querySelector("#smartSuggestions").hidden'),true,'Escape must cancel pending suggestions');
+ await p.run('document.querySelector("#webSearch").dispatchEvent(new Event("input",{bubbles:true}))');
+ await p.until('!document.querySelector("#smartSuggestions").hidden && document.querySelector("#smartSuggestions").textContent.includes("日常工作")');
+ await p.run('document.querySelector("#webSearch").dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))');
+ assert.equal(await p.run('document.querySelector("#smartSuggestions").hidden'),true);
+ console.log('Version, explicit Iconify loading and search dismissal passed');
  console.log('Real Chromium nine-grid acceptance passed');
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{
  try{await command('Browser.close')}catch{}

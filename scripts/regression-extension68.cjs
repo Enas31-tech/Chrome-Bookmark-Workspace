@@ -126,14 +126,58 @@ test('favicon privacy setting disables external URLs and custom image bypasses a
  const on=prepare({privacy:{remoteFavicons:true}},{createElement:makeTag},()=> 'E',()=>{});
  assert.match(on(url1).src,/^https:\/\/www.google.com\/s2\/favicons/);
 });
+function suggestionHarness({remote=true,request,timers={set:setTimeout,clear:clearTimeout}}){
+ const emitted=[],input={value:'測試',setAttribute:()=>{}},box={hidden:true};
+ const local=term=>[{kind:'local',label:'本機'+term}];
+ const show=rows=>{emitted.push(rows);box.hidden=!rows.length};
+ const make=new Function('state','searchInput','suggestBox','localSuggestions','showSmartSuggestions','fetch','AbortController','setTimeout','clearTimeout',
+  'let suggestionRows=[],suggestIndex=-1,suggestTimer=null,suggestAbort=null,suggestSerial=0;'+
+  block('function cancelPendingSuggestions(', 'function syncImageSearchUI(')+
+  block('async function updateSmartSuggestions(', "$('#webForm').addEventListener('submit'")+
+  ';return {updateSmartSuggestions,dismissSuggestions};');
+ return {...make({privacy:{remoteSuggestions:remote},searchMode:'web',engine:'google'},input,box,local,show,request,AbortController,timers.set,timers.clear),input,box,emitted};
+}
 test('remote suggestions are opt-in, local search still returned',async()=>{
- const emitted=[],calls=[];const input={value:'測試'};const make=new Function('state','searchInput','localSuggestions','showSmartSuggestions','fetch','AbortController','suggestAbort','suggestSerial',block('async function updateSmartSuggestions(', '\nsearchInput.oninput=')+';return updateSmartSuggestions');
- const f=async url=>{calls.push(url);return {ok:true,json:async()=>['', ['線上']]}}
- const local=()=>[{kind:'local',label:'本機'}];
- let search=make({privacy:{remoteSuggestions:false},searchMode:'web',engine:'google'},input,local,r=>emitted.push(r),f,AbortController,null,0);
- await search();assert.equal(calls.length,0);assert.equal(emitted.at(-1)[0].label,'本機');
- search=make({privacy:{remoteSuggestions:true},searchMode:'web',engine:'google'},input,local,r=>emitted.push(r),f,AbortController,null,0);
- await search();assert.equal(calls.length,1);assert.equal(emitted.at(-1)[1].label,'線上');
+ const calls=[],request=async url=>{calls.push(url);return {ok:true,json:async()=>['',['線上']]}};
+ let h=suggestionHarness({remote:false,request});
+ await h.updateSmartSuggestions();assert.equal(calls.length,0);assert.equal(h.emitted.at(-1)[0].label,'本機測試');
+ h=suggestionHarness({request});await h.updateSmartSuggestions();assert.equal(calls.length,1);assert.equal(h.emitted.at(-1)[1].label,'線上');
+});
+test('Escape cancels debounce and a late response cannot reopen dismissed suggestions',async()=>{
+ const handles=new Map();let next=0;const timers={set(fn){const id=++next;handles.set(id,fn);return id},clear(id){handles.delete(id)}};
+ const calls=[];const request=(url,{signal})=>new Promise(resolve=>calls.push({url,signal,resolve}));
+ const h=suggestionHarness({request,timers});
+ h.input.oninput();assert.equal(handles.size,1);
+ h.input.onkeydown({key:'Escape'});assert.equal(handles.size,0);assert.equal(calls.length,0);assert.equal(h.box.hidden,true);
+ const first=h.updateSmartSuggestions();assert.equal(calls.length,1);assert.equal(h.box.hidden,false);
+ h.input.onkeydown({key:'Escape'});assert.equal(calls[0].signal.aborted,true);assert.equal(h.box.hidden,true);
+ calls[0].resolve({ok:true,json:async()=>['',['過期線上']]});await first;
+ assert.equal(h.box.hidden,true);assert.equal(h.emitted.length,1);
+ const reopened=h.updateSmartSuggestions();calls[1].resolve({ok:true,json:async()=>['',['新線上']]});await reopened;
+ assert.equal(h.emitted.at(-1)[1].label,'新線上');assert.equal(h.box.hidden,false);
+});
+test('new typing invalidates an outstanding request before the new debounce elapses',async()=>{
+ const handles=new Map();let next=0;const timers={set(fn){const id=++next;handles.set(id,fn);return id},clear(id){handles.delete(id)}};
+ const calls=[];const request=(url,{signal})=>new Promise(resolve=>calls.push({signal,resolve}));
+ const h=suggestionHarness({request,timers});const first=h.updateSmartSuggestions();
+ h.input.value='新查詢';h.input.oninput();assert.equal(calls[0].signal.aborted,true);assert.equal(handles.size,1);assert.equal(h.box.hidden,true);
+ calls[0].resolve({ok:true,json:async()=>['',['過期線上']]});await first;
+ assert.equal(h.emitted.length,1);
+ const second=h.updateSmartSuggestions();assert.equal(handles.size,0);calls[1].resolve({ok:true,json:async()=>['',['新線上']]});await second;
+ assert.equal(h.emitted.at(-1)[0].label,'本機新查詢');assert.equal(h.emitted.at(-1)[1].label,'新線上');
+});
+test('settings does not preload remote icons; explicit picker still loads choices',()=>{
+ const nodes=new Map(),node=id=>{if(!nodes.has(id))nodes.set(id,{replaceChildren(){},show(){this.open=true},showModal(){this.open=true}});return nodes.get(id)};
+ const selectors=['iconDestination','renderWSPreview','renderTheme','showSuggestions','renderSavedPalettes','renderPaletteHistory','syncContrastControls','renderLivePreview','settingsVisibility'];
+ const noop=()=>{};let hiddenLoads=0,explicitLoads=[];
+ new Function('$','state','document','window','Event','renderOnlineChoices',...selectors,
+  block("$('#settingsBtn').onclick=()=>{","$('#customAccent').oninput="))(
+  node,{active:'work'},{body:{classList:{toggle(){}}}},{dispatchEvent(){}},class {},()=>{hiddenLoads++},...selectors.map(()=>noop));
+ node('#settingsBtn').onclick();assert.equal(hiddenLoads,0);assert.equal(node('#settings').open,true);
+ const launch=new Function('$','iconDestination','renderIconCandidate','selectIconTab','renderSymbols','PREFERRED_EMOJI','renderSharedIcons','ICON_CHOICES','iconCandidate',
+  block('function launchIconPicker(', 'async function assignSharedIcon(')+';return launchIconPicker')(
+  node,noop,noop,noop,noop,[],ids=>explicitLoads.push(ids),[['lucide:star','星星']],null);
+ launch('workspace','work');assert.deepEqual(explicitLoads,[['lucide:star']]);assert.equal(node('#sharedIconDialog').open,true);
 });
 test('startup restore mismatch never rewrites current workspaceV2',async()=>{
  const current=base();current.theme.accent='#abcdef';
