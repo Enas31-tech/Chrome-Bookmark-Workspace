@@ -19,6 +19,18 @@
  const validId=v=>str(v)&&v.length>0&&v.length<=256;
  const asUrl=v=>{try{if(!str(v)||v.length>65536)return null;const u=new URL(v);return ['http:','https:'].includes(u.protocol)?u.href:null}catch{return null}};
  const riskyKeys=new Set(['__proto__','prototype','constructor']);
+ // Fixed local service IDs; never accept arbitrary Chrome storage keys from backup files.
+ const PIN_IDS=Object.freeze('account search gmail maps youtube drive calendar translate photos docs sheets keep meet chat slides forms classroom earth news finance books one play shopping arts activity contacts findhub ads trends fonts cloud'.split(' '));
+ const PIN_PREFIX='googleAppsPinned71:',PIN_KEYS=Object.freeze(PIN_IDS.map(id=>PIN_PREFIX+id));
+ const PIN_RECOVERY='workspaceV2BeforeImportGooglePins72';
+ function assertPins(ids){
+  if(!Array.isArray(ids)||ids.length>PIN_IDS.length||new Set(ids).size!==ids.length||ids.some(id=>!PIN_IDS.includes(id)))throw Error('Google 置頂服務備份格式無效');
+ }
+ function readPins(raw){return PIN_IDS.filter(id=>raw[PIN_PREFIX+id]===true)}
+ function pinUpdates(ids){assertPins(ids);const selected=new Set(ids);return Object.fromEntries(PIN_IDS.map(id=>[PIN_PREFIX+id,selected.has(id)]))}
+ function verifyPins(ids,raw){assertPins(ids);const actual=readPins(raw);if(actual.length!==ids.length||!ids.every(id=>actual.includes(id)))throw Error('Google 置頂服務還原比對失敗')}
+ const googlePins=Object.freeze({keys:PIN_KEYS,recoveryKey:PIN_RECOVERY,read:readPins,updates:pinUpdates,verify:verifyPins});
+
  function assertJson(value,depth=0){
   if(depth>48)throw Error('備份巢狀層級過深');
   if(value===null||['string','boolean'].includes(typeof value))return;
@@ -44,6 +56,7 @@
  function assertBackup(backup){
   if(!obj(backup)||backup.type!=='bookmark-workspace-v2'||!obj(backup.settings))throw Error('備份格式不符');
   assertJson(backup);
+  if(has(backup,'googleAppsPinned'))assertPins(backup.googleAppsPinned);
   if(has(backup,'backupVersion')&&(!Number.isInteger(backup.backupVersion)||backup.backupVersion<1||backup.backupVersion>5))throw Error('備份版本不支援');
   const s=backup.settings,spaces=s.spaces;
   if(!Array.isArray(spaces)||!spaces.length||spaces.length>500)throw Error('工作空間資料數量無效');
@@ -266,5 +279,5 @@
   if(errors.length)throw Error('備份還原比對失敗：'+errors.slice(0,4).join('、')+(errors.length>4?' 等 '+errors.length+' 項':''));
   return {spaces:imported.spaces.length, appearance:imported.theme?.accent||null, selected:wanted?.name||''};
  }
- global.WorkspaceBackup59={mergeSettings,assertBackup,settingFingerprint,inspectRestore,FIELDS,verifyImportedBackup,prepareImport,buildPortableRefs};
+ global.WorkspaceBackup59={mergeSettings,assertBackup,settingFingerprint,inspectRestore,FIELDS,verifyImportedBackup,prepareImport,buildPortableRefs,googlePins};
 })(typeof window!=='undefined'?window:globalThis);

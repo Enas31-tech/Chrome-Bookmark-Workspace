@@ -208,14 +208,14 @@ test('production save() integrates shared locks, raw baselines and quota',async(
  b.state.theme.accent='red';await assert.rejects(b.save(),/其他分頁/);
  assert.equal(persisted.theme.accent,'green');assert.ok(notices.length);
 });
-function importHarness(fileBackup,quota=10485760,{consent=true,pending=false}={}){
- const current=base();let data={workspaceV2:cp(current),...(pending?{J:{phase:"pending"}}:{})},reloads=0,confirmations=[],statuses=[],writes=[];
+function importHarness(fileBackup,quota=10485760,{consent=true,pending=false,pins={}}={}){
+ const current=base();let data={workspaceV2:cp(current),...(pending?{J:{phase:"pending"}}:{}),...pins},reloads=0,confirmations=[],statuses=[],writes=[];
  const area={QUOTA_BYTES:quota,get:async()=>cp(data),getBytesInUse:async keys=>keys===null?S.estimate(data):S.estimate(Object.fromEntries(keys.filter(k=>Object.hasOwn(data,k)).map(k=>[k,data[k]]))),set:async v=>{writes.push(cp(v));data={...data,...cp(v)}}};
  const input={};const chrome={storage:{local:area}};
  const make=new Function('$','WorkspaceBackup59','WorkspaceStorage68','chrome','clone','workspaceSaveQueue','freshNativeRefs68','confirm','importStatus59','fingerprintHash68','verifyPersistentRestore261','recordRestoreDiagnostic261','window','toast',
   'let restorationBusy261=false,ownWrite68;const RESTORE_JOURNAL261="J";'+block("$('#importConfig').onchange=async e=>{","$('#resetSettings').onclick")+';return $("#importConfig").onchange');
  const guarded={...S,exclusive:fn=>S.exclusive(fn,fakeLocks())};
- const handler=make(()=>input,B,guarded,chrome,cp,Promise.resolve(),async()=>({bookmarks:[{id:'51',url:url1}],folders:[]}),msg=>{confirmations.push(msg);return consent},(msg,b)=>statuses.push([msg,b]),async value=>String(B.settingFingerprint(value).length),async (backup,target)=>{B.verifyImportedBackup(backup,data.workspaceV2);assert.deepEqual(data.workspaceV2,target)},async()=>{}, {location:{reload(){reloads++}}},()=>{});
+ const handler=make(()=>input,B,guarded,chrome,cp,Promise.resolve(),async()=>({bookmarks:[{id:'51',url:url1}],folders:[]}),msg=>{confirmations.push(msg);return consent},(msg,b)=>statuses.push([msg,b]),async value=>String(B.settingFingerprint(value).length),async (backup,target)=>{B.verifyImportedBackup(backup,data.workspaceV2);assert.deepEqual(data.workspaceV2,target);if(Object.hasOwn(backup,'googleAppsPinned'))B.googlePins.verify(backup.googleAppsPinned,data)},async()=>{}, {location:{reload(){reloads++}}},()=>{});
  const inputFile={target:{files:[{size:JSON.stringify(fileBackup).length,text:async()=>JSON.stringify(fileBackup)}],value:'file.json'}};
  return {run:async()=>{await handler(inputFile);return {data,writes,reloads,confirmations,statuses,current}}};
 }
@@ -318,7 +318,7 @@ test('native undo can retry after native create fails, preserving shortcut metad
 test('recovery export validates a v5 snapshot without guessing native references or writing data',async()=>{
  const state=base();state.spaces[0].quick=[q('q1',url1,'8')];
  let snapshot;const key='workspaceV2BeforeImport261';
- const chrome={storage:{local:{get:async k=>{assert.equal(k,key);return {[key]:snapshot}}}}};
+ const chrome={storage:{local:{get:async k=>{assert.deepEqual(k,[key,B.googlePins.recoveryKey]);return {[key]:snapshot}}}}};
  const read=new Function('chrome','WorkspaceBackup59','clone',block('const PRE_IMPORT_BACKUP70=', 'async function refreshRecoveryExport70(')+';return preImportBackup70;')(chrome,B,cp);
  assert.equal(await read(),null);
  snapshot={spaces:[]};await assert.rejects(read(),/工作空間/);
@@ -335,6 +335,53 @@ test('downloaded recovery backup reuses import consent and pending-journal prote
  assert.equal(h.confirmations.length,0);assert.equal(h.writes.length,0);assert.equal(h.reloads,0);
 });
 
+
+test('optional pins field validates only distinct known service keys; absent remains valid',()=>{
+ const value=backup([]),pins=B.googlePins;
+ assert.doesNotThrow(()=>B.assertBackup(value));
+ for(const bad of [null,'gmail',{},['gmail','gmail'],['unknown'],['workspaceV2'],[42]])assert.throws(()=>B.assertBackup({...value,googleAppsPinned:bad}),/Google 置頂/);
+ for(const valid of [[],['gmail','drive']]){const input={...value,googleAppsPinned:valid};const prepared=B.prepareImport(input,[],[]).backup;assert.deepEqual(prepared.googleAppsPinned,valid);assert.deepEqual(pins.read(pins.updates(valid)),valid)}
+});
+test('atomic import includes pins, recovery snapshot and journal; omitted field preserves current pins',async()=>{
+ const pins=B.googlePins,prefix='googleAppsPinned71:',start={[prefix+'gmail']:true,[prefix+'drive']:true,[prefix+'unknown']:true};
+ let r=await importHarness(backup([]),undefined,{pins:start}).run();
+ assert.equal(r.writes.length,1);assert.deepEqual(pins.read(r.data),['gmail','drive']);assert.equal(r.data[prefix+'unknown'],true);
+ assert.deepEqual(r.data[pins.recoveryKey].ids,['gmail','drive']);assert.equal(Object.hasOwn(r.data.J,'expectedGooglePins'),false);
+ assert.ok(pins.keys.every(k=>!Object.hasOwn(r.writes[0],k)));
+ r=await importHarness({...backup([]),googleAppsPinned:['calendar']},undefined,{pins:start}).run();
+ assert.equal(r.writes.length,1);assert.equal(r.reloads,1);assert.deepEqual(pins.read(r.data),['calendar']);assert.deepEqual(r.data.J.expectedGooglePins,['calendar']);assert.deepEqual(r.data[pins.recoveryKey].ids,['gmail','drive']);assert.equal(r.data[prefix+'unknown'],true);
+ assert.ok(pins.keys.every(k=>Object.hasOwn(r.writes[0],k)));
+ r=await importHarness({...backup([]),googleAppsPinned:[]},undefined,{pins:start}).run();
+ assert.deepEqual(pins.read(r.data),[]);assert.deepEqual(r.data[pins.recoveryKey].ids,['gmail','drive']);assert.match(r.confirmations[0],/0 項/);
+ r=await importHarness({...backup([]),googleAppsPinned:['calendar']},undefined,{pins:start,consent:false}).run();assert.equal(r.writes.length,0);assert.deepEqual(pins.read(r.data),['gmail','drive']);
+ r=await importHarness({...backup([]),googleAppsPinned:['unknown']},undefined,{pins:start}).run();assert.equal(r.writes.length,0);assert.equal(r.confirmations.length,0);
+});
+test('real restore verifier rejects pin mismatch without silently accepting workspace-only match',async()=>{
+ const input={...backup([]),googleAppsPinned:['gmail']},target=B.mergeSettings(base(),input),data={workspaceV2:target,...B.googlePins.updates(['drive'])};
+ const verify=new Function('chrome','WorkspaceBackup59',block('async function verifyPersistentRestore261(', "\n$('#importConfig').onchange")+';return verifyPersistentRestore261')({storage:{local:{get:async()=>data}}},B);
+ await assert.rejects(verify(input,target),/Google 置頂/);
+ Object.assign(data,B.googlePins.updates(['gmail']));await verify(input,target);
+});
+
+test('recovery export includes only a pin snapshot linked to the prior workspace',async()=>{
+ const state=base(),key='workspaceV2BeforeImport261',pinKey=B.googlePins.recoveryKey;
+ const data={[key]:state,[pinKey]:{settingsHash:'matching',ids:['gmail']}};
+ const chrome={storage:{local:{get:async()=>cp(data)}}};
+ const read=new Function('chrome','WorkspaceBackup59','clone','fingerprintHash68',block('const PRE_IMPORT_BACKUP70=', 'async function refreshRecoveryExport70(')+';return preImportBackup70;')(chrome,B,cp,async()=> 'matching');
+ assert.deepEqual((await read()).googleAppsPinned,['gmail']);
+ data[pinKey].settingsHash='old snapshot';assert.equal(Object.hasOwn(await read(),'googleAppsPinned'),false);
+ data[pinKey]={settingsHash:'matching',ids:['not-a-service']};await assert.rejects(read(),/Google 置頂/);
+});
+test('startup journal also verifies recorded pins and does not overwrite mismatching state',async()=>{
+ const target=B.mergeSettings(base(),backup([])),updates=[],diag=[],locks=fakeLocks(),guarded={...S,exclusive:fn=>S.exclusive(fn,locks)};
+ const journal={version:3,phase:'pending',expectedActive:target.active,expectedAccent:target.theme.accent,expectedSpaces:target.spaces.length,expectedGooglePins:['gmail']};
+ const data={workspaceV2:target,J:journal,...B.googlePins.updates(['drive'])};
+ const chrome={storage:{local:{get:async()=>cp(data),set:async v=>updates.push(v)}}};
+ const api=new Function('navigator','WorkspaceStorage68','WorkspaceBackup59','crypto','TextEncoder','chrome','RESTORE_JOURNAL261','state','recordRestoreDiagnostic261',block('async function fingerprintHash68(', '// Actual extension:')+';return {verifyRestoreAtStartup261,fingerprintHash68};')({locks},guarded,B,webcrypto,TextEncoder,chrome,'J',target,async(...a)=>diag.push(a));
+ journal.expectedHash=await api.fingerprintHash68(target);await api.verifyRestoreAtStartup261();
+ assert.equal(diag[0][0],'failed');assert.equal(updates[0].J.phase,'failed');assert.ok(updates.every(v=>!Object.hasOwn(v,'workspaceV2')&&B.googlePins.keys.every(k=>!Object.hasOwn(v,k))));
+ Object.assign(data,B.googlePins.updates(['gmail']));await api.verifyRestoreAtStartup261();assert.equal(diag[1][0],'verified');
+});
 
 function bookmarkPagingFixture(){
  const state={active:'work',selection:'all',cardMode:'compact',favorites:{},aliases:{}};

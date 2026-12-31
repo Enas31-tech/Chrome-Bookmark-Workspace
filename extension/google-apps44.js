@@ -81,8 +81,13 @@ async function toggle(icon){
  if(!ready||pending.has(icon)||!apps.some(a=>a[3]===icon))return;
  const value=!pinned.has(icon);pending.add(icon);
  try{
-  // Independent keys avoid one tab overwriting another app's pin. Nothing touches workspaceV2 or bookmarks.
-  if(value)await storage.set({[prefix+icon]:true});else await storage.remove(prefix+icon);
+  // Share the restore lock so a pin edit cannot interleave with a backup snapshot/commit.
+  await WorkspaceStorage68.exclusive(async()=>{
+   const journal='workspaceV2RestoreJournal261';
+   const stored=await storage.get([journal,prefix+icon]);
+   if(stored[journal]?.phase==='pending')throw Error('正在驗證還原，請稍後再試');
+   if(value)await storage.set({[prefix+icon]:true});else await storage.remove(prefix+icon);
+  });
   failed=false;
  }catch(e){failed=true;console.warn('Google app pin save failed',e)}
  finally{pending.delete(icon);render()}

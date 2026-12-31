@@ -1384,10 +1384,14 @@ function importStatus59(message,failed=false){
 }
 const PRE_IMPORT_BACKUP70='workspaceV2BeforeImport261';
 async function preImportBackup70(){
- const stored=(await chrome.storage.local.get(PRE_IMPORT_BACKUP70))[PRE_IMPORT_BACKUP70];
+ const pins=WorkspaceBackup59.googlePins;
+ const data=await chrome.storage.local.get([PRE_IMPORT_BACKUP70,pins.recoveryKey]);
+ const stored=data[PRE_IMPORT_BACKUP70];
  if(!stored)return null;
  // Do not join old native IDs to today's Chrome tree; known shortcut URLs suffice for safe remapping.
  const backup={type:'bookmark-workspace-v2',backupVersion:5,exportedAt:new Date().toISOString(),settings:clone(stored)};
+ const previousPins=data[pins.recoveryKey];
+ if(typeof previousPins?.settingsHash==='string'&&previousPins.settingsHash===await fingerprintHash68(stored))backup.googleAppsPinned=previousPins.ids;
  WorkspaceBackup59.assertBackup(backup);
  if(!backup.settings.theme)throw Error('匯入前備份沒有外觀配色，不能使用目前還原流程');
  return backup;
@@ -1421,11 +1425,13 @@ $('#exportConfig').onclick=async()=>{
  try{
   await workspaceSaveQueue;
   // Use persisted state: no backup should claim to contain settings that were not committed.
-  const persisted=(await chrome.storage.local.get('workspaceV2')).workspaceV2;
+  const pins=WorkspaceBackup59.googlePins;
+  const data=await chrome.storage.local.get(['workspaceV2',...pins.keys]);
+  const persisted=data.workspaceV2;
   if(!persisted)throw Error('找不到已儲存的工作台設定');
   const native=await freshNativeRefs68();
   const refs=WorkspaceBackup59.buildPortableRefs(persisted,native.bookmarks,native.folders);
-  const backup={type:'bookmark-workspace-v2',backupVersion:5,exportedAt:new Date().toISOString(),settings:clone(persisted),...refs};
+  const backup={type:'bookmark-workspace-v2',backupVersion:5,exportedAt:new Date().toISOString(),settings:clone(persisted),...refs,googleAppsPinned:pins.read(data)};
   WorkspaceBackup59.assertBackup(backup);
   downloadBackup70(backup,'書籤工作台_V2.2.8.72_完整設定備份.json');
   importStatus59('已匯出：'+backup.settings.spaces.length+' 個工作空間；外觀設定 '+(backup.settings.theme?'已包含':'未包含'));
@@ -1450,7 +1456,10 @@ async function showRestoreDiagnostic261(){
  }catch(error){console.error('[JSON 還原診斷] 讀取失敗',error)}
 }
 async function verifyPersistentRestore261(backup,expected){
- const raw=(await chrome.storage.local.get('workspaceV2')).workspaceV2;
+ const pins=WorkspaceBackup59.googlePins;
+ const data=await chrome.storage.local.get(['workspaceV2',...pins.keys]);
+ const raw=data.workspaceV2;
+ if(Object.hasOwn(backup,'googleAppsPinned'))pins.verify(backup.googleAppsPinned,data);
  if(!raw)throw Error('chrome.storage.local 中找不到 workspaceV2');
  WorkspaceBackup59.verifyImportedBackup(backup,raw);
  if(WorkspaceBackup59.settingFingerprint(raw)!==WorkspaceBackup59.settingFingerprint(expected))
@@ -1469,7 +1478,8 @@ $('#importConfig').onchange=async e=>{
   await workspaceSaveQueue;
   restorationBusy261=true;
   await WorkspaceStorage68.exclusive(async()=>{
-   const r=await chrome.storage.local.get(['workspaceV2',RESTORE_JOURNAL261]);
+   const pins=WorkspaceBackup59.googlePins;
+   const r=await chrome.storage.local.get(['workspaceV2',RESTORE_JOURNAL261,...pins.keys]);
    if(r[RESTORE_JOURNAL261]?.phase==='pending')throw Error('已有匯入待重新開啟分頁驗證，請先重新整理');
    const previous=r.workspaceV2;
    if(!previous)throw Error('無法讀取現有工作台設定');
@@ -1478,9 +1488,11 @@ $('#importConfig').onchange=async e=>{
    const target=WorkspaceBackup59.mergeSettings(previous,backup);
    const report=WorkspaceBackup59.inspectRestore(previous,target,backup);
    if(!report.appearanceIncluded)throw Error('此備份沒有外觀 theme 資料');
+   const pinIncluded=Object.hasOwn(backup,'googleAppsPinned');
    const message='將還原 '+report.workspaces+' 個工作空間（同名覆蓋 '+report.overwritten+'、新增 '+report.newSpaces+'），並還原外觀配色。\n' +
     '跨設定檔核對：重新連結 '+count.remapped+' 筆、無法確認 ID 的 '+count.detached+' 筆保留為獨立網址。'+
     '無法安全對照的 '+count.skippedAnnotations+' 筆書籤註記與 '+count.skippedFolderSettings+' 筆資料夾設定將略過（保留本機設定）。\n'+
+    (pinIncluded?'Google 九宮格置頂將改為備份中的 '+backup.googleAppsPinned.length+' 項。\n':'此備份未包含 Google 九宮格置頂，保留目前設定。\n')+
     '匯入不會修改 Chrome 原生書籤；建議事先匯出書籤 HTML。';
    if(!confirm(message)){importStatus59('已取消匯入');return}
    phase='prepare';
@@ -1488,7 +1500,8 @@ $('#importConfig').onchange=async e=>{
     expectedHash:await fingerprintHash68(target),expectedAccent:target.theme?.accent||null,
     expectedActive:target.active,expectedSpaces:target.spaces.length,
     importedSpaces:report.workspaces,backupVersion:backup.backupVersion||1};
-   const updates={workspaceV2BeforeImport261:clone(previous),[RESTORE_JOURNAL261]:journal,workspaceV2:target};
+   if(pinIncluded)journal.expectedGooglePins=backup.googleAppsPinned;
+   const updates={workspaceV2BeforeImport261:clone(previous),[pins.recoveryKey]:{settingsHash:await fingerprintHash68(previous),ids:pins.read(r)},[RESTORE_JOURNAL261]:journal,workspaceV2:target,...(pinIncluded?pins.updates(backup.googleAppsPinned):{})};
    await WorkspaceStorage68.ensureCapacity(chrome.storage.local,updates);
    phase='commit';
    ownWrite68=clone(target);
@@ -1535,11 +1548,13 @@ async function fingerprintHash68(value,legacyOrder=false){
 async function verifyRestoreAtStartup261(){
  if(!navigator.locks?.request)return;
  await WorkspaceStorage68.exclusive(async()=>{
-  const data=await chrome.storage.local.get([RESTORE_JOURNAL261,'workspaceV2']);
+  const pins=WorkspaceBackup59.googlePins;
+  const data=await chrome.storage.local.get([RESTORE_JOURNAL261,'workspaceV2',...pins.keys]);
   const journal=data[RESTORE_JOURNAL261];
   if(!journal||journal.phase!=='pending')return;
   try{
    const stored=data.workspaceV2;
+   if(Object.hasOwn(journal,'expectedGooglePins'))pins.verify(journal.expectedGooglePins,data);
    if(!stored)throw Error('啟動時找不到工作台設定');
    const expected=journal.expected;
    const expectedHash=journal.expectedHash||(expected?await fingerprintHash68(expected):null);
