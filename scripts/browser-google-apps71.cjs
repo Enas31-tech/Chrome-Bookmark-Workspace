@@ -149,6 +149,29 @@ async function layout(p,width,height){
  await p.run('document.querySelector("#webSearch").dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))');
  assert.equal(await p.run('document.querySelector("#smartSuggestions").hidden'),true);
  console.log('Version, explicit Iconify loading and search dismissal passed');
+ // Large synthetic data, confined to this tab's in-memory copy; never save or modify native bookmarks.
+ await p.until('storageReady68 && !bookmarkLoadBusy');
+ const paging=await p.run(`(()=>{
+  const previous={items,folders,selection:state.selection,bookQ,search:$('#bookmarkSearch').value,sort:$('#sort').value,scope:$('#cards').dataset.pageScope,limit:$('#cards').dataset.visibleLimit};
+  const find=()=>document.querySelectorAll('#cards .card').length;
+  const more=()=>document.querySelector('#cards .loadMoreBookmarks').click();
+  const search=value=>{const el=$('#bookmarkSearch');el.value=value;el.dispatchEvent(new Event('input',{bubbles:true}))};
+  try{
+   folders=[{id:'dot-a',title:'A',path:'A',parentId:'root'},{id:'dot-b',title:'B',path:'B',parentId:'root'}];
+   items=folders.flatMap(f=>Array.from({length:240},(_,index)=>({id:f.id+index,folderId:f.id,title:'Alpha '+String(index).padStart(3,'0'),url:'https://example.invalid/'+f.id+index,path:f.path,index,dateAdded:index})));
+   state.selection='all';$('#sort').value='default';search('');const initial=find();
+   more();const loaded=find();renderAll();const retained=find();
+   state.selection='f:dot-b';renderAll();const folder=find();
+   more();const quick=$('#quickCards').firstElementChild;search('Alpha');const filtered=find(),quickUnchanged=quick===$('#quickCards').firstElementChild;
+   more();$('#sort').value='recent';$('#sort').dispatchEvent(new Event('change',{bubbles:true}));const sorted=find();
+   return {initial,loaded,retained,folder,filtered,quickUnchanged,sorted};
+  }finally{
+   items=previous.items;folders=previous.folders;state.selection=previous.selection;bookQ=previous.bookQ;$('#bookmarkSearch').value=previous.search;$('#sort').value=previous.sort;
+   $('#cards').dataset.pageScope=previous.scope;$('#cards').dataset.visibleLimit=previous.limit;renderAll();
+  }
+ })()`);
+ assert.deepEqual(paging,{initial:120,loaded:240,retained:240,folder:120,filtered:120,quickUnchanged:true,sorted:120});
+ console.log('480 synthetic bookmarks: paging reset/retention and unchanged quick DOM passed');
  console.log('Real Chromium nine-grid acceptance passed');
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{
  try{await command('Browser.close')}catch{}
